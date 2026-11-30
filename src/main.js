@@ -70,6 +70,10 @@ const state = {
   // 彩蛋这一次会话里放过没有。刻意不落盘（localStorage）——
   // 一旦存下来，彩蛋就变成"每次打开都糊你一脸"的广告位，不再是彩蛋。
   eggSeen: false,
+  // 一次性的交互状态必须显式声明为初值。以前靠 undefined 当 falsy 用，
+  // 读代码的人看不出"这是有意为之还是忘了初始化"，改一处就可能漏一处清理。
+  exitArmed: false,
+  showEmergency: false,
   // 当前这份清单的打印稿数据。结果页渲染时算好，点「打印」直接用，
   // 不在点击时重跑一遍引擎 —— 那会多一份判定逻辑，迟早和屏幕上的清单打架。
   printData: null,
@@ -2026,9 +2030,18 @@ const render = () => {
   else renderResult();
 };
 
-// 分享图那一层是模态：Esc 要能关，不然键盘用户被困在里面
+// 所有模态层都要能被 Esc 关掉，不然键盘/读屏用户被困在里面。
+// 急诊层以前漏在这里：它标着 role="alertdialog" aria-modal="true"，
+// 却只认那个「我知道了」按钮 —— 等于对键盘用户撒谎。
+// Esc 只关提示、不推进问卷；要看病还是继续填，由用户自己点那个按钮决定。
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeSheet(); closeEgg(); }
+  if (e.key !== 'Escape') return;
+  closeSheet();
+  closeEgg();
+  if (state.showEmergency) {
+    state.showEmergency = false;
+    render();
+  }
 });
 
 /* 回到顶部：滑过一屏多就出现（原来是两屏，PC 上要滚 1800px 才露头，
@@ -2047,15 +2060,46 @@ addEventListener('scroll', () => {
 
 /* 同一个标签页里从一份清单跳到另一份（改 hash 不会重新加载页面）。
  * 不监听的话，地址栏变了、页面还是旧的那份 —— 用户会以为链接点错了。
- * 这是唯一一处"页面能被内部改变输入"的入口，所以也要重新走一遍白名单校验。 */
+ * 这是唯一一处"页面能被内部改变输入"的入口，所以也要重新走一遍白名单校验。
+ *
+ * 两种载荷都要认：老的画像 #p=... 和默认分享的脱敏快照 #v=2&s=...。
+ * 以前只认前者，把地址栏换成另一份快照时页面纹丝不动 —— 地址栏和内容对不上。 */
 addEventListener('hashchange', () => {
   if (!isResultPage) return;
-  const next = decodeProfile(location.hash);
-  if (!next) return;
+  const raw = location.hash || location.search;
+  const payload = String(raw).replace(/^[?#]/, '');
+  const clearTransient = () => {
+    state.exitArmed = false;
+    state.showEmergency = false;
+    state.gapKey = null;
+    state.gapDraft = null;
+    state.gapPanelOpen = false;
+  };
+
+  const snapNext = decodeSnapshot(raw);
+  if (snapNext) {
+    state.snapshot = snapNext;
+    // 原样带过去，避免依据页二次编码产生差异
+    state.snapshotRaw = new URLSearchParams(payload).get('s') || '';
+    state.profile = { ...emptyProfile(), age: snapNext.age, gender: snapNext.gender };
+    state.view = 'result';
+    state.fromShare = true;
+    state.eggSeen = true; // 快照里没有病史，本来也触发不了彩蛋
+    clearTransient();
+    render();
+    return;
+  }
+
+  const next = decodeProfile(raw);
+  if (!next) return; // 坏链接：保留当前清单，不白屏
   state.profile = { ...emptyProfile(), ...next };
+  // 从画像切回来必须清掉旧快照，否则 renderResult 还走"按 ID 还原"分支
+  state.snapshot = null;
+  state.snapshotRaw = '';
   state.view = 'result';
-  state.fromShare = !/(^|&)m=1(&|$)/.test(location.hash.replace(/^#/, ''));
+  state.fromShare = !/(^|&)m=1(&|$)/.test(payload);
   if (!state.fromShare) state.eggSeen = true;
+  clearTransient();
   render();
 });
 

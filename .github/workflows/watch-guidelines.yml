@@ -28,9 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -51,13 +51,13 @@ jobs:
       # 有些站点对脚本只回空壳页/403（卫健委 412、PMC 弹验证码），
       # 用真浏览器渲染才拿得到正文。巡检既然要盯这些站点，就得给 Chrome。
       - id: chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1
         with:
           chrome-version: stable
 
       # 部分指南是 PDF / 伪装成 PDF 的 docx，解析要 pypdf（加密 PDF 还要 cryptography）
       - name: 装 PDF 解析依赖
-        run: pip install --quiet pypdf cryptography
+        run: pip install --quiet pypdf==7.2.0 cryptography==50.0.2
 
       - name: 巡检
         id: check
@@ -84,7 +84,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: guideline-updates

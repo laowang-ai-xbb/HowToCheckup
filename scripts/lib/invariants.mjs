@@ -916,7 +916,9 @@ export const INVARIANTS = [
       const e = (f['src/engine.js'] || '');
       if (!/const presentIds = new Set\(\);/.test(e)) return 'upcoming 没有收集当前已展示的项目';
       if (!/for \(const key of \['A', 'B'\]\)/.test(e)) return 'presentIds 没有只认 A/B（C「不必做」不该挡住将来的推荐）';
-      if (!/const fresh = \(rule\.catalogIds \|\| \[\]\)\.filter\(\(id\) => !presentIds\.has\(canon\(id\)\)\);/.test(e)) return 'upcoming 没有过滤已展示的项目（老面孔会再次预告）';
+      // 允许 rule/source 两种循环变量名：根修要求先复制再改 shownIds，
+      // 循环变量改名是这件事的一部分，不该被守护脚本误判成"过滤被拆了"。
+      if (!/const fresh = \((?:rule|source)\.catalogIds \|\| \[\]\)\.filter\(\(id\) => !presentIds\.has\(canon\(id\)\)\);/.test(e)) return 'upcoming 没有过滤已展示的项目（老面孔会再次预告）';
       if (!/fresh\.length === 0\) break;/.test(e)) return '全是老面孔的规则没有被跳过';
       if (!/rule\.shownIds = fresh;/.test(e)) return '预告卡没有只展示新加的项目（标题会重新挂上便潜血）';
       return null;

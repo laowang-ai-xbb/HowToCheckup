@@ -21,6 +21,11 @@ const add = (name, status, detail) => {
   results.push({ name, status, detail });
 };
 
+// 环境表用 innerHTML 拼，值里含 UA 片段。UA 不是跨域可控输入，
+// 但"拼进 innerHTML 却不转义"这条路径本身就是隐患：哪天多接一个外部字段就成 XSS。
+const esc = (s = '') =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 const el = (tag, cls, html) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -100,7 +105,7 @@ document.getElementById('envbox').innerHTML = `
   <div class="gsub">当前环境</div>
   <ul class="envlist">
     ${Object.entries(env)
-      .map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`)
+      .map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`)
       .join('')}
   </ul>
 `;

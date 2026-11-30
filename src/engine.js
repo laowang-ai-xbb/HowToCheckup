@@ -182,8 +182,11 @@ const evaluateBase = (profile) => {
   const buckets = { A: [], B: [], C: [] };
   for (const rule of rules) {
     if (!match(rule.when, profile)) continue;
-    rule.recentlyDone = recentlyDone(rule, profile);
-    buckets[rule.category].push(rule);
+    // 必须复制：rules 是模块级共享对象。下面要往规则上打 recentlyDone /
+    // shownIds / mergedInto / hidden 这些"本次判定"的标记，直接改原对象会污染
+    // 下一次判定（和另一份画像）。evaluateRaw 一直复制，这里以前漏了。
+    const copy = { ...rule, recentlyDone: recentlyDone(rule, profile) };
+    buckets[copy.category].push(copy);
   }
   const sortRule = (a, b) => (a.priority ?? 999) - (b.priority ?? 999);
   buckets.A.sort(sortRule);
@@ -328,14 +331,18 @@ export const upcoming = (profile, buckets) => {
     }
   }
   const out = [];
-  for (const rule of rules) {
-    if (rule.category !== 'A' || already.has(rule.id)) continue;
+  for (const source of rules) {
+    if (source.category !== 'A' || already.has(source.id)) continue;
     for (let gap = 1; gap <= 5; gap++) {
       const age = profile.age + gap;
       if (age > 100) break;
-      if (match(rule.when, { ...profile, age })) {
-        const fresh = (rule.catalogIds || []).filter((id) => !presentIds.has(canon(id)));
-        if ((rule.catalogIds || []).length > 0 && fresh.length === 0) break;
+      if (match(source.when, { ...profile, age })) {
+        const fresh = (source.catalogIds || []).filter((id) => !presentIds.has(canon(id)));
+        if ((source.catalogIds || []).length > 0 && fresh.length === 0) break;
+        // 预告卡只展示新加的项目，但绝不能改写模块级规则对象 ——
+        // 以前 rule.shownIds = fresh 会永久改掉 rules，下一次 evaluate()
+        // 的 shownIds 起点就被这次预告带偏。复制一份再改。
+        const rule = { ...source };
         rule.shownIds = fresh;
         out.push({ rule, gap });
         break;

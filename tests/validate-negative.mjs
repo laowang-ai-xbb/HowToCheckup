@@ -38,6 +38,18 @@ const ldct = (doc) => doc.rules.find((r) => r.id === 'lung-ldct-high-risk');
   const { code, out } = runWith(() => {});
   check('对照：未篡改的规则文件校验通过', code === 0, out.slice(-300));
 }
+// 0b. 引文归一化的负例：排版断行要容忍，跨段落拼接必须挡住。
+// 这一条守的是「每条都能逐字核对」这句承诺本身 —— 归一化把空白全删时，
+// "上段末句 + 下段首句"会被拼成一句假的原文，校验器却放行。
+{
+  const { squash, PARA_BREAK } = await import('../scripts/lib/source-fetch.mjs');
+  const source = '不超过\n80g。\n\n这是另一段。';
+  const withinLine = '不超过80g。';              // 只是 PDF 断行
+  const acrossParagraph = '不超过80g。这是另一段。'; // 跨段落拼接
+  check('引文：排版断行仍可命中', squash(source).includes(squash(withinLine)), '行内断行被误判为找不到');
+  check('引文：跨段落拼接不得命中', !squash(source).includes(squash(acrossParagraph)), '跨段落拼接被误判为逐字可查');
+  check('引文：段落边界以哨兵保留', squash(source).includes(PARA_BREAK), '段落边界被抹平');
+}
 // 1. 人群数字与原文不符：把 50 岁起筛改成 40 岁（USPSTF 原文是 50–80；合并进来的中华医学会引文里有 45，所以 45 不再是"无出处"数字，2026-11-26 换成 40）
 {
   const { code, out } = runWith((d) => { ldct(d).clause.population.include[0] = '年龄 40–80 岁'; });

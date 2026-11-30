@@ -15,22 +15,27 @@ import { readFileSync, existsSync } from 'node:fs';
 
 const doc = JSON.parse(readFileSync('data/research/r1-r3.json', 'utf8'));
 /**
- * 归一化只做两件事：HTML 快照剥标签、所有空白一律删掉。
- * 删空白是必须的 —— PDF 会在词中间断行（"不超\n过80g"），HTML 里还有 &nbsp;。
+ * 归一化做三件事：HTML 快照剥标签、段落边界保留、排版断行抹平。
+ * 抹平单个换行是必须的 —— PDF 会在词中间断行（"不超\n过80g"）。
+ * 但不能把空白全删：那样两段话会被拼成一句，引文"看起来在原文里"其实不是。
+ * 所以空行（段落边界）换成哨兵字符，引文跨段就配不上。
  * 剥标签**只能对 HTML 做**：PDF 抽出来的文本里有 "<22.0" 这种比较符号，
  * 按标签切会把后面一大段正文一起吃掉，造成"引文找不到"的假红。
  */
+const PARA_BREAK = '\u241E';
 const norm = (s, isHtml) => {
   let t = s;
   if (isHtml) {
     t = t.replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<\/(p|div|li|tr|h[1-6]|section|article)>/gi, '\n\n')
+      .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<[^>]+>/g, ' ')
       .replace(/&nbsp;|&#160;/g, ' ')
       .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
       .replace(/&lt;/g, '<').replace(/&gt;/g, '>');
   }
-  return t.replace(/\s+/g, '');
+  return t.replace(/\n{2,}/g, PARA_BREAK).replace(/\s+/g, '');
 };
 
 let bad = 0;

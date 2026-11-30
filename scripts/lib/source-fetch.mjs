@@ -51,12 +51,21 @@ export const normalize = (text) =>
   );
 
 /**
- * 比对用：去掉所有空白（含换行）再比。
+ * 比对用归一化：抹平排版断行，但**保留段落边界**。
  *
- * 中文 PDF 的一句话常被排版断成七八行，引用不可能连换行一起抄。
- * 抹掉空白后只比文字序列，既准确又不用迁就排版。
+ * 以前把空白全删掉，于是"上一段最后一句"和"下一段第一句"会被拼成一句，
+ * 引文看起来能在原文里找到，其实原文从没连续说过这句话 —— 这与产品
+ * "每条都能逐字核对"的承诺直接冲突。
+ *
+ * 但中文 PDF 确实会在一个词中间断行（"不超\n过80g"），这种必须容忍。
+ * 分界线是空行：normalize 把 3 个以上换行压成 2 个，所以 \n\n 就是段落边界。
+ * 做法：单个换行删掉（排版断行），空行换成哨兵字符（不是空白，删不掉）。
+ * 引文若跨段落，引号里没有这个哨兵，自然就配不上；引文自身的断行照常被抹平。
  */
-export const squash = (s) => normalize(s).replace(/\s+/g, '');
+export const PARA_BREAK = '\u241E'; // ␎ Unicode record separator，正文里不会出现
+export const squash = (s) => normalize(s)
+  .replace(/\n{2,}/g, PARA_BREAK)
+  .replace(/\s+/g, '');
 
 export const htmlToText = (html) => {
   const body = html

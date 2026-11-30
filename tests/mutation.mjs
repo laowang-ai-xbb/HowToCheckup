@@ -400,15 +400,18 @@ const MUTATIONS = [
   {
     inv: 'hp-negative-no-retest',
     file: 'data/rules.json',
-    from: '{ "hpStatus": "negative" }',
-    to: '{ "hpStatus": "unknown" }',
+    // 锚点必须匹配文件里的真实文本：rules.json 是多行缩进格式，
+    // 以前写的 '{ "hpStatus": "negative" }' 在文件里根本不存在，
+    // 这条变异于是"改了个空气"，不变量当然不会报警。
+    from: '"hpStatus": "negative"',
+    to: '"hpStatus": "unknown"',
     desc: 'hp-test-once 又不排除阴性了，查过阴性的用户被推荐重测',
   },
   {
     inv: 'upcoming-only-new-items',
     file: 'src/engine.js',
-    from: 'const fresh = (rule.catalogIds || []).filter((id) => !presentIds.has(canon(id)));',
-    to: 'const fresh = (rule.catalogIds || []).slice();',
+    from: 'const fresh = (source.catalogIds || []).filter((id) => !presentIds.has(canon(id)));',
+    to: 'const fresh = (source.catalogIds || []).slice();',
     desc: '「再过几年」不再滤老面孔，便潜血又挂回预告里',
   },
   {

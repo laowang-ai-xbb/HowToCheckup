@@ -5,8 +5,9 @@
  *
  * 用法：
  *   node scripts/semantic-review.mjs            # 生成待复核清单 reports/semantic-review-pending.md
- *   SEMANTIC_LLM_URL=... SEMANTIC_LLM_KEY=... node scripts/semantic-review.mjs
- *                                               # 有 OpenAI 兼容端点时自动调用并写回结果
+ *   SEMANTIC_LLM_URL=... SEMANTIC_LLM_KEY=... SEMANTIC_LLM_ALLOWED_HOSTS=api.example.com \
+ *     node scripts/semantic-review.mjs          # 有 OpenAI 兼容端点时自动调用并写回结果
+ *   白名单必填：脚本会带 Bearer key 请求这个 URL，不允许把密钥发给任意主机。
  *
  * 结果落盘 data/semantic-review.json：
  *   { "<ruleId>": { "verdict": "supported" | "unsupported" | "pending",
@@ -55,16 +56,37 @@ const buildPrompt = (r) => {
   ].filter(Boolean).join('\n');
 };
 
+/**
+ * 端点白名单：这里会带着 Bearer key 发请求。URL 若来自被改过的环境变量，
+ * 就是一条"把密钥送给任意主机"的 SSRF / 密钥外泄通道。
+ * 因此只接受 https、不带 userinfo/query/hash，且域名必须显式登记。
+ */
+const safeEndpoint = (raw) => {
+  if (!raw) return null;
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash) return null;
+  const allowed = (process.env.SEMANTIC_LLM_ALLOWED_HOSTS || '')
+    .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (!allowed.includes(u.hostname.toLowerCase())) return null;
+  return u.origin + u.pathname.replace(/\/$/, '') + '/chat/completions';
+};
+
 let changed = 0;
 const API = process.env.SEMANTIC_LLM_URL;
 const KEY = process.env.SEMANTIC_LLM_KEY;
+const endpoint = safeEndpoint(API);
 
-if (API && KEY) {
+if (API && KEY && !endpoint) {
+  console.error('SEMANTIC_LLM_URL 未通过安全校验：必须是 https，且域名出现在 SEMANTIC_LLM_ALLOWED_HOSTS（逗号分隔）里；已跳过 LLM 复核，清单照常生成。');
+}
+
+if (endpoint && KEY) {
   for (const r of rules) {
     const prev = review[r.id];
     if (prev && prev.verdict === 'supported' && prev.reviewedAt === today()) continue;
     try {
-      const res = await fetch(`${API.replace(/\/$/, '')}/chat/completions`, {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` },
         body: JSON.stringify({
