@@ -673,6 +673,51 @@
   html[data-ls="big"] .safety-indet,
   html[data-ls="big"] .safety-dispute { font-size: 15px; }
 
+  /* ---- 就诊卡（P1 分级处理，2026-11-30）----
+   * 灰条（safety-gate）与页头橙横幅（flag-banner）合并后的单一组件，四种变体：
+   *   exit（超龄退出）/ assess（衰弱评估）/ em（急诊 120）/ clinic（门诊就诊）。
+   * 形态沿用 .safety-gate 的骨架（同圆角、同字号、同行距），只换左线与底色语义：
+   *   门诊=琥珀、急诊/退出=红、评估=琥珀 —— 颜色全部复用已有语义色，不新造调色板。
+   * 行式布局用 dl，dt 定宽右对齐——和「不用做」折叠件里 label/值 的节奏一致。 */
+  .vcard {
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--amber);
+    border-radius: 10px;
+    background: var(--card);
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--ink-2);
+  }
+  .vcard-em, .vcard-exit { border-left-color: #a32d2d; }
+  .vc-head { margin: 0; color: var(--ink); font-weight: 600; }
+  .vc-rows { margin: 8px 0 0; }
+  .vc-row {
+    display: flex; gap: 8px; align-items: baseline;
+    padding: 5px 0; border-top: 1px dashed var(--line);
+  }
+  .vc-rows .vc-row:first-child { border-top: none; padding-top: 0; }
+  .vc-row dt { flex: 0 0 3.5em; color: var(--ink-3); font-size: 12px; }
+  .vc-row dd { margin: 0; color: var(--ink-2); }
+  .vc-bring { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
+  .vc-net {
+    margin: 8px 0 0; padding: 8px 10px;
+    background: var(--amber-soft); border-radius: 8px;
+    font-size: 12.5px; color: var(--ink-2);
+  }
+  .vc-net b { color: var(--amber); font-weight: 600; }
+  .vc-call {
+    display: block; margin: 10px 0 0; text-align: center;
+    background: #a32d2d; color: #fff; border-radius: 10px;
+    padding: 11px; font-size: 15px; font-weight: 600; text-decoration: none;
+  }
+  .vc-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
+  html[data-ls="big"] .vcard { font-size: 15px; }
+  html[data-ls="big"] .vc-row dt { font-size: 14px; }
+  html[data-ls="big"] .vc-bring, html[data-ls="big"] .vc-net,
+  html[data-ls="big"] .vc-note { font-size: 14px; }
+
   /* 卡内分歧说明：字号、行距、颜色完全沿用 .tip（12px / ink-3 / 1.65），
    * 与同卡其他提示一行一色，不另起模块；只加一道 2px 左线做安静的标记。
    * 大字模式下自动跟随 .tip 的 14px，不需要单独写。 */

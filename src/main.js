@@ -6,7 +6,7 @@ import './styles.css';
 /* 结果页与依据页的排版件（老板 2026-11-22 定的那版「结论卡」）。
    这套版式先在设计稿里定稿，再搬进产品；结果页与依据页共用同一份样式文件，改一处要两边一起看。 */
 import './v13.css';
-import { emptyProfile, evaluate, evaluateDetailed, upcoming, ruleLabel, vaccinesFor, vaccineMeta, mutexNotes, redFlagHits, RED_FLAG_LABEL, rules as allRules } from './engine.js';
+import { emptyProfile, evaluate, evaluateDetailed, upcoming, ruleLabel, vaccinesFor, vaccineMeta, mutexNotes, redFlagHits, RED_FLAG_LABEL, SYMPTOM_MAP, visitCard, NET_TEXT, rules as allRules } from './engine.js';
 import { gateMessage, vaccinesDeferred } from '../scripts/lib/safety.mjs';
 import { questions, activeQuestions, SHAPE_OPTIONS } from './questions.js';
 import { bmiOf, bodyLevel, cutsFor, bodyOf, BODY_EVIDENCE } from './body.js';
@@ -734,13 +734,15 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 window.addEventListener('resize', () => measureOverflowGuide(), { passive: true });
 
-/** 年龄分段：为什么要分四段，见 renderQuiz 里的 AGE_MSG */
+/** 年龄分段：为什么要分四段，见 renderQuiz 里的 AGE_MSG
+ *  2026-11-30 老板定稿：>100 不再"提示后放行"，首页直接拦（sage → blocked）。
+ *  gates().ageOutOfScope 的口径本来就是 >100 || <18，UI 拦截时机与其对齐。 */
 const ageTier = (v) => {
   if (!Number.isInteger(v) || v < 0) return 'empty';
   // 0 岁单独一档：原来并进"请填一个年龄"，等于把"填了 0"和"没填"混成一句话
   if (v === 0) return 'zero';
   if (v < 18) return 'child';
-  if (v < 120) return 'adult';
+  if (v <= 100) return 'adult';
   if (v < 150) return 'sage';
   return 'year';
 };
@@ -750,9 +752,9 @@ const AGE_MSG = {
   zero: '宝贝，你还没出生呀。你还在妇产科呢。',
   // 老板 2026-11-20 定稿：这句按他的原文，不改。
   child: '对不起，宝。这个工具只为 18 岁以上的人提供服务。这个年纪该查什么，直接去找儿科医生。',
-  // 人类有记录的最长寿者是 122 岁（Jeanne Calment）。120 以上几乎必然是手滑，
-  // 但"几乎必然"不等于"不可能"，所以这里只提示、不拦截。
-  sage: '仙人，你也要体检？先看一眼身份证，确认不是手滑。确实是这个岁数的话，再点一次「下一步」，我照算。',
+  // 老板 2026-11-29 定稿：>100 首页直接拦，文案按他的原文。
+  // 只出现在年龄拦截这一个位置（台账 H10）——结果页退出卡兜底时同句。
+  sage: '仙人，这个工具不能服务你，你体检建议直接咨询医生。祝你万岁万岁。',
   // 去掉「宝」：同一屏上面那句已经叫过「仙人」，两个称呼连着出现会乱。
   year: '这里是填年龄哦，比如 18，不是出生年份。',
 };
@@ -777,7 +779,8 @@ const peekAge = (el) => {
   const tier = ageTier(Number(raw));
   if (tier === 'zero' || tier === 'child') { err.textContent = AGE_MSG[tier]; return; }
   if (tier === 'year') { err.textContent = AGE_MSG.year; return; }
-  if (tier === 'sage') note.textContent = AGE_MSG.sage;
+  // >100：首页直接拦（2026-11-30 老板定稿），不再"提示后放行"
+  if (tier === 'sage') { err.textContent = AGE_MSG.sage; return; }
 };
 
 const submitAge = (inputId = 'age') => {
@@ -795,12 +798,8 @@ const submitAge = (inputId = 'age') => {
   if (tier === 'empty') { err.textContent = AGE_MSG.empty; el.focus(); return; }
   if (tier === 'zero' || tier === 'child') { err.textContent = AGE_MSG[tier]; el.focus(); return; }
   if (tier === 'year') { err.textContent = AGE_MSG.year; el.focus(); return; }
-  if (tier === 'sage' && !state.ageConfirmed) {
-    note.textContent = AGE_MSG.sage;
-    state.ageConfirmed = true;
-    el.focus();
-    return;
-  }
+  // >100 直接拦，不再有"再点一次照算"（2026-11-30 老板定稿）
+  if (tier === 'sage') { err.textContent = AGE_MSG.sage; el.focus(); return; }
 
   // 首页把性别也一起问了。没选就拦在这里 —— 乳腺、宫颈、前列腺相关的项目全靠它，
   // 默认成任何一个都会替用户表态。
@@ -1460,14 +1459,42 @@ const renderResult = () => {
   // 硬算会给出和原主人不一致、甚至凭空多出来的卡片。快照模式一律不显示。
   const refs = state.snapshot ? [] : referrals(p);
   const gateText = gateMessage(safety);
+  /* 就诊卡（P1 分级处理，2026-11-30）：
+   * 原来灰条（safety-gate，正文顶部）和橙横幅（flag-banner，页头）各说各的——
+   * 勾了便血的人要自己把两块信息拼起来。现在合并成一张卡，四种变体
+   * （超龄退出 / 衰弱评估 / 急诊 120 / 门诊就诊），数据由 engine.visitCard 统一出。
+   * "带什么"带上用户已填的真实数据（既往检查史、正在管的病），不是一句空话。 */
+  const flagHits = redFlagHits(p);
+  const vcard = visitCard(p, safety.gate, flagHits);
+  /* "带什么"自动带上用户已填的数据（就诊卡联动，台账 H9/H4）：
+   * 最近做过的检查 → 提示带报告；短名在此手抄一份，与 questions.js 的选项文案对齐。 */
+  const RECENT_CHECK_LABEL = {
+    colonoscopy: '肠镜', gastroscopy: '胃镜', ldct: '胸部低剂量 CT',
+    breast: '乳腺超声 / X 光', cervical: '宫颈刮片 / HPV', liver: '肝脏超声 + 抽血',
+  };
+  const bringDone = (p.recentChecks || []).length && vcard && vcard.kind !== 'exit'
+    ? `最近做过的检查（${(p.recentChecks || []).map((k) => RECENT_CHECK_LABEL[k] || k).join('、')}）的报告一并带上`
+    : '';
   /* 分歧说明不再放顶部模块（老板 2026-11-24 定的口径）：写进具体那条项目卡内。
    * dispute.key 对应规则 id 前缀（如 lung-ldct → lung-ldct-*），卡片渲染时按 id 认领。 */
   const disputeTextFor = (ruleId) => {
     const hit = safety.disputes.find((d) => ruleId.startsWith(d.key));
     return hit ? hit.text : '';
   };
+  const visitCardHTML = vcard ? `
+    <div class="vcard vcard-${vcard.kind}" role="status">
+      <p class="vc-head">${esc(vcard.head)}</p>
+      ${vcard.rows.length ? `<dl class="vc-rows">${vcard.rows.map((r) =>
+        `<div class="vc-row"><dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd></div>`).join('')}</dl>` : ''}
+      ${bringDone && vcard.kind !== 'exit' ? `<p class="vc-bring">${esc(bringDone)}</p>` : ''}
+      ${vcard.net ? `<p class="vc-net"><b>注意：</b>${esc(vcard.net)}</p>` : ''}
+      ${vcard.kind === 'em' ? '<a class="vc-call" href="tel:120">拨打 120</a>' : ''}
+      ${vcard.note ? `<p class="vc-note">${esc(vcard.note)}</p>` : ''}
+    </div>` : '';
   const safetyHTML = `
-    ${gateText ? `<div class="safety-gate" role="status">${esc(gateText)}</div>` : ''}
+    ${visitCardHTML}
+    ${/* 就诊卡已覆盖闸门文案；灰条只在"有卡但卡没话说"的场景残留（理论上不存在），保守保留结构 */
+       !vcard && gateText ? `<div class="safety-gate" role="status">${esc(gateText)}</div>` : ''}
     ${safety.indeterminate.length ? `<div class="safety-indet" role="status">
       <b>有几项还算不出来</b>
       <p>${safety.indeterminate.map((x) => `${esc(x.q)}：${esc(x.fields.join('、'))}。${esc(x.effect)}`).join('；')}</p>
@@ -1482,16 +1509,10 @@ const renderResult = () => {
     vacs,
     refs,
   });
-  /* 门诊红旗横幅 / 卡片提示（P0-1）：只列"尽快看医生"的门诊项。
-   * 急诊项不在这里出——它已在问卷当场全屏弹过 120，放到结果页当横幅反而弱化了。
-   * "说不清"不产生任何命中；掉体重和老 weightLoss 题命中时已由引擎合并去重。 */
-  const flagHits = redFlagHits(p);
-  // 卡片级红旗提示：只给明确一一对应的规则（redFlagKeys），且用户确实勾了那个症状。
-  // 其余门诊项由顶部横幅统一说，卡片不硬关联，避免误导。
-  const hitVSet = new Set(flagHits.emergency.concat(flagHits.clinic).map((x) => x.v));
-  const flagOnCard = (rule) => (rule.redFlagKeys || [])
-    .filter((v) => hitVSet.has(v))
-    .map((v) => RED_FLAG_LABEL[v]);
+  /* 症状的统一出口是就诊卡（上面 visitCardHTML）。flagOnCard 删除（台账 H8）：
+   * 有症状的人走不到筛查卡，筛查卡再挂"你勾了便血"就是误导性硬关联。
+   * 规则数据里的 redFlagKeys 字段保留但停用，validate 不强求。 */
+  const flagOnCard = () => [];
 
   const ctx = {
     href: evPageHref,
@@ -1522,6 +1543,11 @@ const renderResult = () => {
   ].filter((x) => x.n > 0);
 
   const body = bodyOf(p);
+  /* 空壳收敛（老板 2026-11-30）：哪一档可见项目数为 0，那一节的标题、行、按钮整个不渲染，
+   * 不摆一个空壳在那儿。exit/assess 是必然场景（闸门压光 A/B），但判据不写死场景 ——
+   * 以后规则数据变化导致某档为空，这里自动跟上，不用再改代码。 */
+  const hasList = A_REST.length > 0 || baseIds.length > 0 || b.B.length > 0
+    || vacs.length > 0 || refs.length > 0 || b.C.length > 0;
   /* 页首那句"序号是什么意思"，得跟清单实际有几件对上：
    * 30 岁的男性必做只有两项，写"三件"就是在说一件不存在的事。
    * 一件都没有（全落在"看你的情况"里）时，这句整句不出。 */
@@ -1529,13 +1555,8 @@ const renderResult = () => {
     ? '标了序号的三件最不能省，排在必做最前面'
     : A_REST.length ? '带序号的这几件最不能省，排在必做最前面' : '';
 
-  const flagBanner = flagHits.clinic.length
-    ? `<div class="flag-banner" role="alert">
-        <b>这 ${flagHits.clinic.length} 项需尽快看医生：${flagHits.clinic.map((x) => esc(x.label)).join('、')}</b>
-        <p>这不是"体检"该解决的问题，请尽快去医院，让医生当面判断。并告知你的亲友。</p>
-        <p class="flag-acts"><button class="linkish" type="button" data-act="flag-fold">收起</button><span>·</span><button class="linkish" type="button" data-act="flag-q">看要问医生的话 ›</button></p>
-       </div>`
-    : '';
+  /* 门诊红旗横幅已并入就诊卡（visitCardHTML，正文顶部）——页头不再重复唠叨。
+   * 原横幅的"收起 / 看要问医生的话"两个动作，"问什么"已写进就诊卡的「问医生」行。 */
 
   app.innerHTML = `
   <main class="screen result v13">
@@ -1543,7 +1564,6 @@ const renderResult = () => {
     <header class="rhead">
       <div class="rwho">${p.age} 岁 · ${p.gender === 'female' ? '女' : '男'}${body.bmi ? ` · BMI ${body.bmi.toFixed(1)}` : ''}</div>
       <h1>今年该查什么</h1>
-      ${flagBanner}
       ${/* 页首不放"共 N 项：必做 X、你来定 Y、不做 Z"（老板 R10 删的）：
            那串数字跟下面目录格子里的数字是同一件事，摆两遍等于没摆。
            只留这句"序号是什么意思"，因为它是唯一不重复的信息。 */ ''}
@@ -1573,16 +1593,17 @@ const renderResult = () => {
           移动端 .doc 是普通块级流，又老老实实落在页头下 —— 同一个 DOM 两套位置。
           挪进 .docbody 后，两端都稳定落在正文顶部、紧跟页头。 */ ''}
       ${safetyHTML}
+      ${/* 空壳收敛：必做为空（超龄/衰弱全缓办）时，"必做"节和它的存图按钮整个不渲染。 */ ''}
+      ${A_REST.length ? `
       <section id="must">
         <h2 class="sh">必做 <span>有明确证据支持：做了能少得病、少死人</span></h2>
         <div class="rows">${A_REST.map((r, i) => atomHTML(r, i + 1, i < 3, ctx)).join('')}</div>
         ${/* 老板 2026-11-20 选的布局方案 3：按钮跟着段落走。
              刚看完"要做什么"是最想存下来的时刻，按钮就长在这儿，不在页尾。 */ ''}
         <button class="btn primary big seg-cta" data-act="share-img">存成一张图，发给家人</button>
-      </section>
+      </section>` : ''}
 
-      ${/* 老板 2026-11-26 定：标准项目放在「看你的情况」前面（先看人人都做的，再看要自己定的）。 */ ''}
-      ${baseHTML({ ids: baseIds, baseRule, claimed, scaling: scalingRule }, ctx)}
+      ${hasList ? /* 老板 2026-11-26 定：标准项目放在「看你的情况」前面（先看人人都做的，再看要自己定的）。 */ baseHTML({ ids: baseIds, baseRule, claimed, scaling: scalingRule }, ctx) : ''}
       ${!state.snapshot ? riskNoteHTML('oil', p) : ''}
       ${b.B.length ? `
       <section id="maybe">
@@ -1591,10 +1612,10 @@ const renderResult = () => {
         <h2 class="sh">看你的情况 <span>已按你填的年龄、家族史筛过一遍。出现在这里的项目，是指南明确说要你和医生商量后决定。</span></h2>
         <div class="rows">${b.B.map((r) => atomHTML(r, 0, false, ctx)).join('')}</div>
       </section>` : ''}
-      ${vacHTML(vacs, ctx)}
+      ${hasList ? vacHTML(vacs, ctx) : ''}
       ${/* 老板 2026-11-26：心情模块放在疫苗后面、不用做前面。
           它是"身体之外"的一张可选卡，不跟在操作按钮和免责声明的页尾。 */ ''}
-      ${mindCardHTML()}
+      ${hasList ? mindCardHTML() : ''}
       ${refHTML(refs, ctx)}
       ${!state.snapshot ? bodyCardHTML() : ''}
       ${!state.snapshot ? riskNoteHTML('ad', p) : ''}
@@ -1602,13 +1623,15 @@ const renderResult = () => {
       ${soonHTML(soon, ctx, safety.boundaries || [])}
 
       <div class="actions">
-        <button class="btn primary" data-act="share-img">存成一张图，发给家人</button>
-        ${UI.showPrint ? '<button class="btn ghost" data-act="print">打印 / 存成 PDF</button>' : ''}
-        <button class="btn ghost" data-act="share">${esc(UI.shareBtn)}</button>
+        ${/* 空壳收敛：清单一个项目都没有时，"存图/打印/分享"没有东西可存可发，全部不渲染，
+             只留"重新填一遍"。（老板 2026-11-30：哪一档没项目，哪一档的壳都不摆） */ ''}
+        ${hasList ? '<button class="btn primary" data-act="share-img">存成一张图，发给家人</button>' : ''}
+        ${UI.showPrint && hasList ? '<button class="btn ghost" data-act="print">打印 / 存成 PDF</button>' : ''}
+        ${hasList ? `<button class="btn ghost" data-act="share">${esc(UI.shareBtn)}</button>` : ''}
         <button class="btn ghost" data-act="restart">重新填一遍</button>
         ${/* 手机和微信里 window.print 基本无效，所以不给按钮。但"想打印"这个念头不会消失，
-             与其让他到处找，不如直接告诉他替代路径。 */ ''}
-        ${UI.showPrint ? '' : '<p class="print-tip">想打印：点上面的「存成一张图」，拿去打印店或单位打印机。</p>'}
+             与其让他到处找，不如直接告诉他替代路径。没有清单时整句不出。 */ ''}
+        ${UI.showPrint || !hasList ? '' : '<p class="print-tip">想打印：点上面的「存成一张图」，拿去打印店或单位打印机。</p>'}
       </div>
     </div>
   </div>
@@ -1916,24 +1939,7 @@ app.addEventListener('click', async (ev) => {
     return;
   }
   if (act === 'emergency-continue') { state.showEmergency = false; next(); return; }
-  if (act === 'flag-fold') { app.querySelector('.flag-banner')?.classList.toggle('folded'); return; }
-  if (act === 'flag-q') {
-    // 老板 2026-11-26：点一次插一段，点三次就是三遍同样的话。改成开关：
-    // 再点只收起已有的一段，绝不重复插入 —— 同一份话在屏幕上只该有一个副本。
-    const banner = app.querySelector('.flag-banner');
-    const acts = banner?.querySelector('.flag-acts');
-    const btn = acts?.querySelector('[data-act="flag-q"]');
-    if (!acts || !btn) return;
-    const old = banner.querySelector('.flag-qtext');
-    if (old) {
-      old.remove();
-      btn.textContent = '看要问医生的话 ›';
-    } else {
-      acts.insertAdjacentHTML('afterend', '<p class="flag-qtext">医生只有几分钟，可以先问：我这个情况要不要马上处理？需要做哪些检查？</p>');
-      btn.textContent = '收起问医生的话 ⌃';
-    }
-    return;
-  }
+  /* flag-fold / flag-q 已删：横幅并进就诊卡后，"问医生的话"直接印在卡里，无需开关。 */
   if (act === 'restart') {
     // 在结果页上，重新填必须真的回到首页：否则 URL 里那个 p 参数还在，一刷新又跳回旧清单
     if (isResultPage) { location.replace('./'); return; }

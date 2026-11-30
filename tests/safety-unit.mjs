@@ -559,4 +559,104 @@ const ids = (b, cat) => b[cat].filter((r) => !r.hidden).map((r) => r.id);
 }
 
 console.log(`\n${pass}/${pass + fail} 通过`);
+
+// ---- 11. 就诊卡与红旗闸不变量（P1 分级处理，2026-11-30，危害台账 docs/hazard-ledger-fenji.md）----
+{
+  const { visitCard, NET_TEXT, SYMPTOM_MAP, RED_FLAG_LABEL } = await import('../src/engine.js');
+  const PC = (over = {}) => ({ ...emptyProfile(), gender: 'male', age: 55, ...over });
+
+  // 不变量① 闸门优先级：超龄 > 衰弱 > 急诊 > 门诊，任何旗组合只返回一张卡
+  {
+    const combos = [
+      [{ age: 105, frailty: 'yes', redFlags: ['hemoptysis', 'bloodInStool'] }, 'exit'],
+      [{ age: 78, frailty: 'yes', redFlags: ['hemoptysis', 'bloodInStool'] }, 'assess'],
+      [{ redFlags: ['hemoptysis', 'bloodInStool'] }, 'em'],
+      [{ redFlags: ['bloodInStool'] }, 'clinic'],
+      [{}, null],
+    ];
+    for (const [over, want] of combos) {
+      const [ , m] = evaluateDetailed(PC(over));
+      const card = visitCard(PC(over), m.gate);
+      check('优先级·' + JSON.stringify(over).slice(0, 44) + ' → ' + (want || '无卡'),
+        (card?.kind || null) === want, card?.kind);
+    }
+    // gateMessage 同优先级：急诊命中时文案必须是 120 措辞，不是"等门诊"
+    const [, mEm] = evaluateDetailed(PC({ redFlags: ['hemoptysis', 'bloodInStool'] }));
+    check('优先级·急诊文案升级为 120', /120/.test(gateMessage(mEm)) && !/门诊看病/.test(gateMessage(mEm)), gateMessage(mEm).slice(0, 24));
+  }
+
+  // 不变量② 症状可见性：勾过的每个症状都出现在就诊卡文案里（合并去重，不丢线索）
+  {
+    for (const flags of [['stroke'], ['chest'], ['hemoptysis'], ['bloodInStool'], ['cough'], ['weightLoss'], ['bloodInUrine'], ['lump'],
+      ['hemoptysis', 'bloodInStool'], ['bloodInStool', 'cough', 'lump']]) {
+      const [ , m] = evaluateDetailed(PC({ redFlags: flags }));
+      const card = visitCard(PC({ redFlags: flags }), m.gate);
+      const text = [card.head, ...card.rows.map((r) => r.k + r.v), card.note].join('\n');
+      const missing = flags.filter((v) => !text.includes(RED_FLAG_LABEL[v]));
+      check('可见性·' + flags.join('+') + ' 全部出现在卡里', missing.length === 0, '漏=' + missing.join(','));
+    }
+    // 衰弱+症状：症状行挂在衰弱卡里，不消失
+    const [ , mFr] = evaluateDetailed(PC({ age: 78, frailty: 'yes', redFlags: ['bloodInStool'] }));
+    const cFr = visitCard(PC({ age: 78, frailty: 'yes', redFlags: ['bloodInStool'] }), mFr.gate);
+    check('可见性·衰弱+便血 症状挂在衰弱卡', cFr.kind === 'assess' && cFr.rows.some((r) => r.v.includes(RED_FLAG_LABEL.bloodInStool)),
+      JSON.stringify(cFr.rows));
+  }
+
+  // 不变量③ 急诊无"等门诊"（老板 2026-11-29 抓的 demo bug 不许线上复现）
+  {
+    const [ , m] = evaluateDetailed(PC({ redFlags: ['hemoptysis'] }));
+    const card = visitCard(PC({ redFlags: ['hemoptysis'] }), m.gate);
+    check('急诊·卡内不含"等门诊"', card.kind === 'em' && !card.net && !JSON.stringify(card).includes('等门诊'), JSON.stringify(card).slice(0, 60));
+    check('急诊·有 120 行', card.rows.some((r) => r.v.includes('120')));
+  }
+
+  // 不变量④ 症状不清空页面：门诊红旗触发闸后可见项必含 prevent/follow
+  {
+    for (const [name, over] of [
+      ['40岁便血', { age: 40, redFlags: ['bloodInStool'] }],
+      ['28岁咳嗽', { age: 28, redFlags: ['cough'] }],
+      ['65岁尿血', { age: 65, redFlags: ['bloodInUrine'] }],
+      ['55岁symptomFlags', { symptomFlags: ['breathless'] }],
+    ]) {
+      const [b, m] = evaluateDetailed(PC(over));
+      const visible = ['A', 'B'].flatMap((k) => b[k].filter((r) => !r.hidden));
+      check('不清空·' + name, visible.length > 0 && visible.some((r) => r.decisionType !== 'screen'),
+        '可见=' + visible.map((r) => r.id).join(','));
+    }
+  }
+
+  // 不变量⑤ 老链接零红旗不误触发
+  {
+    const [, m] = evaluateDetailed(PC({}));
+    check('老链接·redFlags 缺省 gates 全 false', !m.gate.symptomStop && !m.gate.frailDowngrade && !m.gate.ageOutOfScope && !m.gate.clinicRedFlag, JSON.stringify(m.gate));
+    const [, mU] = evaluateDetailed(PC({ redFlags: ['unknown'] }));
+    check('老链接·说不清不触发', !mU.gate.symptomStop, JSON.stringify(mU.gate));
+  }
+
+  // 不变量⑥ 疫苗口径：门诊/急诊红旗不拦疫苗
+  {
+    const [, m] = evaluateDetailed(PC({ redFlags: ['bloodInStool'] }));
+    check('疫苗·门诊红旗不拦', !vaccinesDeferred(m));
+    const [, mE] = evaluateDetailed(PC({ redFlags: ['hemoptysis'] }));
+    check('疫苗·急诊红旗不拦', !vaccinesDeferred(mE));
+    const [, mF] = evaluateDetailed(PC({ age: 78, frailty: 'yes', redFlags: ['bloodInStool'] }));
+    check('疫苗·衰弱照旧拦', vaccinesDeferred(mF));
+  }
+
+  // 不变量⑦ suppressed 留痕：红旗闸压掉的卡逐条有记录
+  {
+    const [, m] = evaluateDetailed(PC({ redFlags: ['bloodInStool'] }));
+    check('留痕·红旗闸压卡有 suppressed 条目', m.suppressed.some((s) => /有症状|筛查前提/.test(s.reason)), JSON.stringify(m.suppressed.slice(0, 3)));
+  }
+
+  // 就诊卡数据完整性：clinic 变体必须给科室与检查方向
+  {
+    const [, m] = evaluateDetailed(PC({ redFlags: ['bloodInStool'] }));
+    const card = visitCard(PC({ redFlags: ['bloodInStool'] }), m.gate);
+    check('门诊·给科室', card.rows.some((r) => r.k === '建议挂' && r.v.includes('消化内科')), JSON.stringify(card.rows));
+    check('门诊·检查方向来自 SYMPTOM_MAP', card.rows.some((r) => r.v.includes(SYMPTOM_MAP.bloodInStool.exam)));
+    check('门诊·有恶化信号行', card.net === NET_TEXT);
+  }
+}
+
 if (fail) process.exit(1);

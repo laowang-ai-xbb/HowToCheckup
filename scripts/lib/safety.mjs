@@ -18,6 +18,19 @@ export const SAFETY_VERSION = 'p0p1-2026-11-25.1';
 
 const clone = (r) => ({ ...r, shownIds: r.shownIds ? [...r.shownIds] : undefined });
 
+/**
+ * 门诊红旗触发（v3.1 修洞，2026-11-30）。
+ *
+ * 为什么独立于 symptomFlags：红旗题（redFlags）插在性别后面、全年龄都问；
+ * symptomFlags 50 岁才问。40 岁的人勾了"便血"，按老口径走不到任何闸，
+ * 体检清单照出 —— 等于把该去门诊的人按健康人对待。
+ *
+ * 为什么不进 facts.mjs 的 gates()：gates() 只读画像平字段（symptomFlags/frailty），
+ * 而红旗命中还要吃 weightLoss 联动（65 岁 + ge5）。在这里自算一次，
+ * 两套旗任何一套命中都进诊断闸 —— 老链接 redFlags 缺省时恒为空，不误触发（台账 H2）。
+ */
+const CLINIC_FLAG_VALUES = ['bloodInStool', 'cough', 'weightLoss', 'bloodInUrine', 'lump'];
+
 const sameItem = (a, b, canon) => canon(a) === canon(b);
 
 /**
@@ -39,7 +52,9 @@ const shouldHideForGate = (rule, gate) => {
   return false;
 };
 
-/** 输出一段给用户看的闸门说明；没有触发就返回 '' */
+/** 输出一段给用户看的闸门说明；没有触发就返回 ''。
+ *  优先级（不变量，tests/safety-unit.mjs 钉死）：
+ *  超龄 > 衰弱 > 急诊红旗 > 门诊红旗/symptomFlags，第一个命中即返回，绝不叠加。 */
 export const gateMessage = (meta) => {
   if (!meta || !meta.gate) return '';
   const g = meta.gate;
@@ -50,6 +65,11 @@ export const gateMessage = (meta) => {
     return '筛查的获益要几年后才显现。你目前的身体状况（近期住院 / 需要搀扶 / 高龄）可能耐受不了后续检查与治疗，常规筛查清单先不给你下结论，请让医生当面评估。';
   }
   if (g.symptomStop) {
+    // 急诊红旗命中时措辞升级：等门诊的话会害人（老板 2026-11-29 抓的 demo bug）
+    if (Array.isArray(meta.gate.emergencyHits) && meta.gate.emergencyHits.length) {
+      const labels = meta.gate.emergencyHits.join('、');
+      return `你勾了需要急诊的情况（${labels}）。第一件事是拨打 120，先救命——体检和门诊都不着急，下面的筛查排期全部缓办。`;
+    }
     return '你已经勾了不舒服的症状。这时候要做的是门诊看病、明确诊断，不是按"无症状筛查"清单体检。下面这份清单仅供和医生讨论时参考。';
   }
   return '';
@@ -79,6 +99,20 @@ export const applySafety = (profile, raw, opts = {}) => {
   };
   const facts = toFacts(profile);
   const gate = gates(facts);
+  // v3.1 修洞：redFlags 题（门诊 + 急诊项）也触发诊断闸。
+  // 与 symptomStop 同级同待遇（只压 screen），急诊/门诊分字段留给就诊卡选变体。
+  // 老链接 redFlags 缺省时恒为空，不误触发（台账 H2）。
+  const _picked = Array.isArray(profile?.redFlags) ? profile.redFlags : [];
+  const _EM = { stroke: '突然脸歪、一边胳膊没劲', chest: '胸口像压了块石头', hemoptysis: '咳出一大口鲜血' };
+  const _emHits = _picked.filter((v) => v in _EM).map((v) => _EM[v]);
+  const clinicHit = _picked.some((v) => CLINIC_FLAG_VALUES.includes(v));
+  if (clinicHit) gate.clinicRedFlag = true;
+  if (_emHits.length) {
+    gate.emergencyHits = _emHits;
+    gate.emergencyRedFlag = true;
+  }
+  // 急诊或门诊红旗任一命中 → 进诊断闸（只压 screen，基础项/疫苗照旧 —— 口径与 symptomFlags 一致）
+  if (!gate.symptomStop && (clinicHit || _emHits.length)) gate.symptomStop = true;
   const meta = {
     version: SAFETY_VERSION,
     gate,

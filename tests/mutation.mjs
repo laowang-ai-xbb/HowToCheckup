@@ -183,8 +183,10 @@ const MUTATIONS = [
   {
     inv: 'no-glossary-on-result',
     file: 'src/main.js',
-    from: '      ${safetyHTML}\n      <section id="must">',
-    to: '      ${safetyHTML}\n      ${glossHTML(b)}\n      <section id="must">',
+    // 2026-11-30 就诊卡改造后，safetyHTML 与 #must 之间插了 exit 分支模板，
+    // 锚点改成退出卡后必做节的起始行（vcard?.kind === 'exit' 收敛后的固定文本）。
+    from: '      <section id="must">\n        <h2 class="sh">必做',
+    to: '      ${glossHTML(b)}\n      <section id="must">\n        <h2 class="sh">必做',
     desc: '把术语说明模块接回结果页',
   },
   {

@@ -184,6 +184,11 @@ try {
   await send('Network.enable');
   // iPhone 12/13 逻辑尺寸
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  // 触屏要一起模拟：env.js 的 isMobile 首先看指针（coarse/fine），mobile:true 只改视口
+  // 不改媒体特性 —— 不加这条，无头 Chrome 的 pointer 还是 fine，产品会按桌面端出"打印"按钮，
+  // 2026-11-30 空壳收敛的断言因此误报过一次（桌面端本来就该有打印按钮，不是 bug）。
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
 
   // ---- 0. 上线包：哪些页该被收录、哪些不该 ----
   const rHtml = await (await fetch(BASE + '/r.html')).text();
@@ -322,7 +327,8 @@ try {
   const year = await peek('1945');
   check('输完 1945 立刻提示像年份', /年份/.test(year.err), year.err.slice(0, 20));
   const sage = await peek('125');
-  check('输完 125 立刻提醒看身份证（不拦）', /身份证|手滑/.test(sage.note), sage.note.slice(0, 16));
+  // 2026-11-30 老板定稿：>100 首页直接拦，文案换成仙人文案（err 通道，不再走 note 提示）
+  check('输完 125 立刻拦截（仙人文案）', /仙人/.test(sage.err), sage.err.slice(0, 20));
   const okAge = await peek('52');
   check('改成合法年龄后提示立刻消失', okAge.err === '' && okAge.note === '', JSON.stringify(okAge));
   await evaluate(`(() => { const i = document.querySelector('#ageHome'); i.value = ''; i.dispatchEvent(new Event('input')); })()`);
@@ -1608,13 +1614,14 @@ try {
   check('18 岁以下被拦住并给出人话说明', /18/.test(asKid.err) && asKid.stillHere === true, asKid.err.slice(0, 40));
 
   const asSage = await tryAge('125');
-  check('120–149 只提示不拦截（第一次点击留在原地）', /身份证|手滑/.test(asSage.note) && asSage.stillHere === true, asSage.note.slice(0, 40));
+  // 2026-11-30 老板定稿：>100 直接拦，不再"确认后放行"
+  check('120–149 直接拦（仙人文案）', /仙人/.test(asSage.err) && asSage.stillHere === true, asSage.err.slice(0, 40));
 
   await evaluate(`document.querySelector('[data-act=sex][data-v=female]').click()`);
   await evaluate(`document.querySelector('[data-act=begin]').click()`);
   await sleep(200);
-  const sagePassed = await evaluate(`!document.querySelector('#ageHome')`);
-  check('120–149 确认后可继续', sagePassed === true, String(sagePassed));
+  const sageBlocked = await evaluate(`!!document.querySelector('#ageHome')`);
+  check('120–149 不放行（留在首页）', sageBlocked === true, String(sageBlocked));
 
   // ---- 4b. 老年人路径：转诊卡 + 疫苗 ----
   // 链接里的画像可以直接造，所以这里走 r.html#p=，不用把 13 道题点一遍。
@@ -1653,6 +1660,53 @@ try {
   await evaluate(`document.querySelector('#vac').scrollIntoView({ block: 'start' })`);
   await sleep(250);
   await shot('16-vaccine');
+
+  // ---- 4b-2. 空壳收敛（老板 2026-11-30）：哪一档没项目，哪一节的壳都不摆 ----
+  // 78 岁衰弱：闸门压光 A/B、疫苗缓发 → 必做/标准项目/看你的情况/疫苗整节消失，
+  // 页面上不该再有"必做"空标题，也不该有"存成一张图"（没有东西可存）。
+  await goto(BASE + '/r.html#p=' + b64url({ age: 78, gender: 'female', frailty: 'yes' }));
+  await waitFor(`/78 岁 · 女/.test(document.body.innerText) && !!document.querySelector('.vcard-assess')`, '78 岁衰弱评估页');
+  const hollow = await evaluate(`(() => ({
+    must: !!document.querySelector('#must'),
+    yearly: !!document.querySelector('#yearly'),
+    maybe: !!document.querySelector('#maybe'),
+    vac: !!document.querySelector('#vac'),
+    noFold: !!document.querySelector('#no'),
+    segCta: !!document.querySelector('.seg-cta'),
+    shareBtns: [...document.querySelectorAll('[data-act=share-img]')].length,
+    shareLink: !!document.querySelector('[data-act=share]'),
+    printBtn: !!document.querySelector('[data-act=print]'),
+    assessCard: !!document.querySelector('.vcard-assess'),
+    restart: !!document.querySelector('[data-act=restart]'),
+    tocText: (document.querySelector('.toc') || {}).innerText || '',
+  }))()`);
+  check('衰弱评估：必做节整个不渲染（不是空标题）', hollow.must === false, String(hollow.must));
+  check('衰弱评估：标准项目节不渲染', hollow.yearly === false, String(hollow.yearly));
+  check('衰弱评估：看你的情况节不渲染', hollow.maybe === false, String(hollow.maybe));
+  check('衰弱评估：疫苗节不渲染', hollow.vac === false, String(hollow.vac));
+  check('衰弱评估：段内存图按钮不渲染', hollow.segCta === false, String(hollow.segCta));
+  /* 「不必做」（C 档）在衰弱场景仍有 6 项 —— 老板口径是"没有项目的档收敛"，C 档有项目就保留，
+   * 也就存在可分享的内容（分享图画的是 A/B/C 三组，C 组非空），按钮跟着内容走，不是空壳。 */
+  check('衰弱评估：「不必做」节保留（有项目的档不收敛）', hollow.noFold === true, String(hollow.noFold));
+  check('衰弱评估：存图/文字分享按钮与内容一致（C 档非空则保留）',
+    hollow.shareBtns === 1 && hollow.shareLink === true, JSON.stringify(hollow));
+  check('衰弱评估：评估卡在场', hollow.assessCard === true, String(hollow.assessCard));
+  check('衰弱评估：只留"重新填一遍"出口', hollow.restart === true, String(hollow.restart));
+  check('衰弱评估：目录不出现"必做/标准项目/疫苗"空格子',
+    !/必做|标准项目|疫苗/.test(hollow.tocText), hollow.tocText.replace(/\\s+/g, ' '));
+  await shot('16b-assess-hollow');
+
+  // 对照：40 岁便血（门诊闸）基础项目保留，必做节照常在场 —— 收敛不能误伤
+  // 注意症状走 redFlags 题（symptomFlags 题里没有 bloodInStool 这个选项值）
+  await goto(BASE + '/r.html#p=' + b64url({ age: 40, gender: 'female', redFlags: ['bloodInStool'] }));
+  await waitFor(`/40 岁 · 女/.test(document.body.innerText) && !!document.querySelector('.vcard-clinic')`, '40 岁便血就诊卡页');
+  const keepList = await evaluate(`(() => ({
+    must: !!document.querySelector('#must'),
+    mustN: document.querySelectorAll('#must .atom').length,
+    shareBtns: [...document.querySelectorAll('[data-act=share-img]')].length,
+  }))()`);
+  check('门诊闸：必做节保留（不误伤）', keepList.must === true && keepList.mustN > 0, JSON.stringify(keepList));
+  check('门诊闸：存图按钮保留', keepList.shareBtns >= 1, String(keepList.shareBtns));
 
   await goto(BASE + '/r.html#p=' + b64url({ age: 30, gender: 'male' }));
   await waitFor(`!!document.querySelector('.actions')`, '30 岁结果页');  const young = await evaluate(`(() => ({

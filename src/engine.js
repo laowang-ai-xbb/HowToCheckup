@@ -149,6 +149,28 @@ export const recentlyDone = (rule, profile) => {
  * 三档来源：急症（立刻 120）/ 门诊（尽快看医生）/ 无（含"说不清"，不触发任何警告）。 */
 const EMERGENCY_FLAGS = ['stroke', 'chest', 'hemoptysis'];
 const CLINIC_FLAGS = ['bloodInStool', 'cough', 'weightLoss', 'bloodInUrine', 'lump'];
+/**
+ * 统一症状表（P1 分级处理，2026-11-30）：
+ * 就诊卡、分享文本、问卷弹层共用这份数据 —— 页面不再各写一份症状→科室/检查的映射。
+ * 字段：
+ *   dept  建议科室（症状与器官直接相关才写，否则空串=按急诊分诊/首诊全科）
+ *   exam  相关检查说明（只写"这类症状通常查什么方向"，不是诊断，最终由医生定）
+ *   tl    时限口径，出处只用国内权威文件：
+ *         · 国家卫健委《急诊病人病情分级原则》：急诊四级，Ⅱ级 10 分钟内处置
+ *         · 全国肿瘤防治办公室《十大常见肿瘤警告信号》
+ *         · 《中国公民健康素养》第 19 条：出现这些症状应及时到医院就诊
+ * 危害台账 H4：映射只写"方向"不写结论，卡片文案禁止出现"确诊/你得了"（copy-lint 把关）。
+ */
+export const SYMPTOM_MAP = {
+  stroke:      { ur: 'emergency', dept: '急诊（拨打 120）', exam: '头部影像由急诊当场安排', tl: '' },
+  chest:       { ur: 'emergency', dept: '急诊（拨打 120）', exam: '心电图等由急诊当场安排', tl: '' },
+  hemoptysis:  { ur: 'emergency', dept: '急诊（拨打 120）', exam: '稳定后由急诊/门诊安排胸部影像', tl: '' },
+  bloodInStool:{ ur: 'clinic', dept: '消化内科', exam: '便潜血 / 肠镜', tl: '大便带血属《十大常见肿瘤警告信号》，应尽快就诊查明原因' },
+  cough:       { ur: 'clinic', dept: '呼吸内科', exam: '胸部影像（X 光 / CT）', tl: '持续咳嗽或声哑属《十大常见肿瘤警告信号》，应尽快就诊查明原因' },
+  weightLoss:  { ur: 'clinic', dept: '全科 / 内科', exam: '由接诊医生安排', tl: '不明原因消瘦属《十大常见肿瘤警告信号》，应尽快就诊查明原因' },
+  bloodInUrine:{ ur: 'clinic', dept: '泌尿外科', exam: '尿液检查 + 泌尿系统超声', tl: '无痛性血尿属《十大常见肿瘤警告信号》，应尽快就诊查明原因' },
+  lump:        { ur: 'clinic', dept: '先挂全科，按部位转专科', exam: '影像检查 / 胃镜（吞咽困难）', tl: '不消的肿块、吞咽哽噎均属《十大常见肿瘤警告信号》，应尽快就诊查明原因' },
+};
 /** 横幅上显示的短名——和问卷选项同源的大白话，不在多处另写一套。 */
 export const RED_FLAG_LABEL = {
   stroke: '突然脸歪、一边胳膊没劲',
@@ -175,6 +197,86 @@ export const redFlagHits = (profile) => {
   const pack = (list) => list.filter(has).map((v) => ({ v, label: RED_FLAG_LABEL[v] }));
   return { emergency: pack(EMERGENCY_FLAGS), clinic: pack(CLINIC_FLAGS) };
 };
+
+/**
+ * 就诊卡 payload（P1 分级处理，2026-11-30）。
+ *
+ * 是什么：结果页顶部那张"先说正事"的卡片的数据。四种变体，按闸门优先级取其一：
+ *   exit   超龄/低龄退出（>100 或 <18；首页已拦，这里兜底老分享链接）
+ *   assess 衰弱/住院（筛查前提不满足 → 老年科当面评估）
+ *   em     急诊红旗（当场 120；无"等门诊"提示 —— 危害台账 H5）
+ *   clinic 门诊红旗（尽快就诊 + 科室/检查方向 + 恶化信号）
+ * 没有触发时返回 null（正常筛查清单，无卡）。
+ *
+ * 为什么在这算而不在 main.js 拼：分享文本（"发给家人"）、打印稿、结果页
+ * 三处共用同一份卡数据，在引擎层出一次，三处就不会漂移。
+ *
+ * invariants（tests/safety-unit.mjs 钉死）：
+ *   ① 闸门优先级 exit > assess > em > clinic，任何旗组合只返回一张卡；
+ *   ② 用户勾过的每个症状都出现在 rows 里（合并去重，不丢线索）；
+ *   ③ em 变体的 note 不含"等门诊"。
+ */
+export const visitCard = (profile, gate, hits) => {
+  const h = hits || redFlagHits(profile);
+  const em = h.emergency || [];
+  const cl = h.clinic || [];
+  const g = gate || {};
+  const age = Number(profile.age) || 0;
+
+  if (g.ageOutOfScope) {
+    return {
+      kind: 'exit',
+      head: '仙人，这个工具不能服务你，你体检建议直接咨询医生。祝你万岁万岁。',
+      note: '年龄填错了可以回去改。这份清单按 18–100 岁成年人设计，年龄在范围外时，常规筛查建议要由医生按实际情况给。',
+      rows: [],
+      net: '',
+    };
+  }
+  if (g.frailDowngrade) {
+    const syms = [...em, ...cl];
+    return {
+      kind: 'assess',
+      head: '先让医生当面看看你。筛查的好处要几年后才看得见，你现在的身体状况，清单不能替医生下这个结论。',
+      rows: [
+        { k: '建议', v: '老年科当面评估（老年综合评估）' },
+        { k: '带上', v: '出院小结 / 正在吃的药 / 现有体检报告' },
+        ...(syms.length ? [{ k: '同时', v: `你还勾了 ${syms.map((s) => s.label).join('、')}——就诊时一并告诉医生` }] : []),
+      ],
+      net: NET_TEXT,
+    };
+  }
+  if (em.length) {
+    return {
+      kind: 'em',
+      head: '第一件事：拨打 120。你勾了需要急诊的情况，先救命，体检和门诊都不着急。',
+      rows: [
+        { k: '现在', v: `拨打 120（${em.map((s) => s.label).join('、')}）` },
+        ...(cl.length ? [{ k: '同时', v: `${cl.map((s) => s.label).join('、')}——稳定后也要尽快门诊，别拖着` }] : []),
+        { k: '带上', v: '现有的体检 / 检查报告、正在吃的药（拍照也行）' },
+      ],
+      net: '', // 急诊场景没有"等门诊的这几天"（老板 2026-11-29 抓的 demo bug，不许线上复现）
+    };
+  }
+  if (cl.length) {
+    const depts = [...new Set(cl.map((s) => SYMPTOM_MAP[s.v]?.dept).filter(Boolean))];
+    return {
+      kind: 'clinic',
+      head: '先别按体检清单来。你勾了不舒服的情况——这时候要做的是门诊查清楚原因，以医生意见为准，下面的筛查排期这次全部缓办。',
+      rows: [
+        { k: '建议挂', v: depts.join('、') || '全科' },
+        ...cl.map((s) => ({ k: s.label, v: `${SYMPTOM_MAP[s.v]?.exam || '由接诊医生安排'} · ${SYMPTOM_MAP[s.v]?.tl || '尽快就诊'}` })),
+        { k: '带上', v: '现有的体检 / 检查报告、正在吃的药（拍照也行）、症状从什么时候开始的' },
+        { k: '问医生', v: '这个情况要不要马上处理？需要做哪些检查？最可能是什么方向？' },
+      ],
+      net: NET_TEXT,
+    };
+  }
+  return null;
+};
+
+/** 就诊卡里的恶化信号（"注意"行）。出处：全国肿瘤防治办警告信号 + 卫健委急诊分级。
+ *  em 变体不显示（急诊都打了 120，没有"等门诊"可言）。 */
+export const NET_TEXT = '等门诊的这几天里，如果出现：大口呕血或便血量大、发高烧、剧烈腹痛、呼吸困难加重——不要等，直接急诊。';
 
 /** 跑一遍规则：规则匹配 + 展示归一 + 最近做过标记，不做临床安全后处理。
  *  对外入口 evaluate() 在此之上再套 applySafety。 */
