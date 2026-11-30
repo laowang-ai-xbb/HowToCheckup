@@ -11,6 +11,10 @@ dist/
 
 # 巡检报告由 CI 产出并作为 artifact 上传，不必入库
 reports/
+# 例外：心跳存档必须入库——它是"上次成功运行是什么时候"的唯一记录，
+# 每周巡检拿它判断自动化是否静默死亡（2026-12-01 修：原来整个 reports/ 被忽略，
+# workflow 里的 git add 静默无效，心跳每次都拿空档判断，防死亡机制自己死了）。
+!reports/heartbeat-last.json
 
 # 端到端用例每次跑都会重出的截图，不入库（要看就跑 npm run check:ui）
 tests/shots/
