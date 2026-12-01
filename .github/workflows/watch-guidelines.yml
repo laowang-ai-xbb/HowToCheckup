@@ -14,12 +14,12 @@ on:
     - cron: '0 1 * * 1'
   workflow_dispatch: # 也可以在 Actions 页面手动点一下
 
-  permissions:
-    # 巡检结论要能自动降级并提交通道；无变化时不产生任何提交。
-    contents: write
-    issues: write
-    # 任务2 第二步：升级门禁放行后要开机器人 PR（可 revert 回退）。
-    pull-requests: write
+permissions:
+  # 巡检结论要能自动降级并提交通道；无变化时不产生任何提交。
+  contents: write
+  issues: write
+  # 任务2 第二步：升级门禁放行后要开机器人 PR（可 revert 回退）。
+  pull-requests: write
 
 concurrency:
   group: guideline-watch
