@@ -1,1 +1,6 @@
-{"lastOkAt":"2026-11-26T01:05:00.000Z","sources":40}
+{
+  "lastOkAt": "2026-12-01T15:54:59.027Z",
+  "sources": 29,
+  "drift": 0,
+  "broken": 6
+}
