@@ -310,14 +310,15 @@
           "year": "2026",
           "point": "重申 45 岁起筛查到 75 岁；抽血查癌容易漏，只给不愿意或没能做肠镜、粪便检查的人；粪便或抽血结果异常，都要尽快补做肠镜，最好在第一次检查后 6 个月内。",
           "url": "https://dom-pubs.onlinelibrary.wiley.com/doi/full/10.3322/caac.70083",
-          "status": "verified",
+          "status": "stale",
           "grade": "指南更新（CA: A Cancer Journal for Clinicians, doi:10.3322/caac.70083）",
-          "checkedAt": "2026-11-25",
+          "checkedAt": "2026-12-01",
           "strength": "strong",
           "quotes": [
             "Blood-based screening tests are not preferred screening options at this time; they should be recommended only to individuals who decline or have not completed a preferred CRC screening test.",
             "For screening to be effective, a positive result on any noncolonoscopy screening test requires a timely follow-up colonoscopy to complete the screening process, preferably within 6 months of the initial test."
-          ]
+          ],
+          "reviewNote": "自动巡检降级：依据原文发生变化或暂时抓不到，机器先把它降到\"待核实\"，不自动改结论数字。原始报告见 reports/updates.json。引用失效（原句在新版原文里找不到）；引用失效（原句在新版原文里找不到）；关键数字变化（需核对年龄/间隔）。"
         }
       ],
       "notes": "口径差异：2025 防癌体检指南用的是评分法（年龄、性别、吸烟、BMI、家族史、未做过肠镜累加≥4 分算高风险），不是\"到 45 岁就查\"。本工具取 45 岁起（USPSTF 2021 与国内筛查指南的年龄口径），比评分法覆盖更宽——按评分法算不到 4 分的人，在这里也会被建议筛查。这是有意的偏保守。 2026 ACS 更新（美国）：血检灵敏度低于粪便与肠镜，只给拒绝/无法完成常规筛查者；粪便或血检等任何非肠镜结果阳性，须尽快做肠镜确诊，最好 6 个月内 —— 筛查不是终点，阳性后完成肠镜才算走完流程。中国可及性与美国不同，血检不作首选。",
@@ -1271,7 +1272,9 @@
       "when": {
         "ageMin": 18,
         "none": [
-          { "hpStatus": "negative" }
+          {
+            "hpStatus": "negative"
+          }
         ]
       },
       "whenNote": "查过且阴性的人已经完成这「一生一次」，不再推荐重测（2026-11-24 老板走查：阴性还让他吹气，等于没听懂他的答案）；阳性的人保留本卡——卡里带着「规范根除、根除后复查」的提示，且 45+ 会由胃癌高风险规则接上去做胃镜。",

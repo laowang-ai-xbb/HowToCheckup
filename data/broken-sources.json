@@ -1,0 +1,86 @@
+{
+  "note": "巡检自动生成的线索队列（机器只记录，不直接改规则）。",
+  "items": [
+    {
+      "url": "https://www.zjtz.gov.cn/art/2024/9/13/art_1229797451_59096737.html",
+      "source": "",
+      "usedBy": [
+        "colorectal-screening",
+        "tumor-markers-panel"
+      ],
+      "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12972581/",
+      "source": "",
+      "usedBy": [
+        "lung-ldct-high-risk",
+        "lung-ldct-not-high-risk",
+        "lung-ldct-80plus",
+        "lung-nodule-followup"
+      ],
+      "error": "Chrome 渲染后正文过短（84 字），可能是验证页",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "url": "https://rs.yiigle.com/cmaid/1553325",
+      "source": "",
+      "usedBy": [
+        "lung-ldct-high-risk"
+      ],
+      "error": "Chrome 渲染后正文过短（390 字），可能是验证页",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "url": "https://grxjbzlkzzx.whsjytyy.com/upload/20241219/67641695ecd9b.pdf",
+      "source": "",
+      "usedBy": [
+        "hepatitis-bc-screening"
+      ],
+      "error": "Chrome 渲染后正文过短（0 字），可能是验证页",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "url": "https://www.gzfezx.com/news/show/4810.html",
+      "source": "",
+      "usedBy": [
+        "pregnancy-guard"
+      ],
+      "error": "Chrome 渲染后正文过短（169 字），可能是验证页",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "url": "https://upload.medlive.cn/medlive/20241231/2024.pdf",
+      "source": "",
+      "usedBy": [
+        "diabetes-followup",
+        "dm-family-hba1c",
+        "cvd-family-carotid"
+      ],
+      "error": "Chrome 渲染后正文过短（0 字），可能是验证页",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "url": "https://www.nhc.gov.cn/wjw/zcwjnew/list.shtml",
+      "source": "国家卫生健康委员会",
+      "usedBy": [],
+      "error": "Chrome 渲染后正文过短（0 字），可能是验证页",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "url": "https://rs.yiigle.com/cmaid/1525739",
+      "source": "中华糖尿病杂志（中国糖尿病防治指南落地页）",
+      "usedBy": [],
+      "error": "Chrome 渲染后正文过短（390 字），可能是验证页",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "url": "https://www.nhc.gov.cn/yzygj/c100068/202511/4feaeb6de63e44cb9fd4ac8f579ca279/files/2.%E5%9F%BA%E6%9C%AC%E4%BD%93%E6%A3%80%E9%A1%B9%E7%9B%AE%EF%BC%882025%E5%B9%B4%E7%89%88%EF%BC%89.docx",
+      "source": "国家卫生健康委办公厅",
+      "usedBy": [],
+      "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
+      "checkedAt": "2026-12-01"
+    }
+  ]
+}

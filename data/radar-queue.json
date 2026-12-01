@@ -1,0 +1,96 @@
+{
+  "note": "巡检自动生成的线索队列（机器只记录，不直接改规则）。",
+  "items": [
+    {
+      "source": "中华糖尿病杂志（中华医学会期刊平台）",
+      "id": "yiigle-diabetes",
+      "title": "中国1型糖尿病诊治指南(2021版)(41063)",
+      "url": "https://zhtnbzz.yiigle.com/topic/62.jspx",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "中华糖尿病杂志（中华医学会期刊平台）",
+      "id": "yiigle-diabetes",
+      "title": "中国2型糖尿病防治指南(2017年版)(69727)",
+      "url": "https://zhtnbzz.yiigle.com/topic/62.jspx",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "中华糖尿病杂志（中华医学会期刊平台）",
+      "id": "yiigle-diabetes",
+      "title": "中国2型糖尿病防治指南(2020年版)(219050)",
+      "url": "https://zhtnbzz.yiigle.com/topic/62.jspx",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "中华糖尿病杂志（中华医学会期刊平台）",
+      "id": "yiigle-diabetes",
+      "title": "中国糖尿病足防治指南(2019版)(Ⅰ)(45667)",
+      "url": "https://zhtnbzz.yiigle.com/topic/62.jspx",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "中华糖尿病杂志（中华医学会期刊平台）",
+      "id": "yiigle-diabetes",
+      "title": "中国糖尿病防治指南(2024版)(260743)",
+      "url": "https://zhtnbzz.yiigle.com/topic/62.jspx",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "中华糖尿病杂志（中华医学会期刊平台）",
+      "id": "yiigle-diabetes",
+      "title": "中国老年糖尿病诊疗指南(2021年版)(182151)",
+      "url": "https://zhtnbzz.yiigle.com/topic/62.jspx",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "美国疾控中心免疫实践咨询委员会",
+      "id": "cdc-acip",
+      "title": "ACIP Shared Clinical Decision-Making Recommendations",
+      "url": "https://www.cdc.gov/acip/vaccine-recommendations/index.html",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "美国疾控中心免疫实践咨询委员会",
+      "id": "cdc-acip",
+      "title": "Frequently asked questions about ACIP’s recommendations based on shared clinical decision-making",
+      "url": "https://www.cdc.gov/acip/vaccine-recommendations/index.html",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "美国疾控中心免疫实践咨询委员会",
+      "id": "cdc-acip",
+      "title": "GRADE Evidence Tables – Recommendations in MMWR",
+      "url": "https://www.cdc.gov/acip/vaccine-recommendations/index.html",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "美国疾控中心成人免疫程序",
+      "id": "cdc-adult-imz",
+      "title": "Child Schedule Addendum",
+      "url": "https://www.cdc.gov/vaccines/hcp/imz-schedules/adult.html",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "美国疾控中心成人免疫程序",
+      "id": "cdc-adult-imz",
+      "title": "Table 1: Adults by Age",
+      "url": "https://www.cdc.gov/vaccines/hcp/imz-schedules/adult.html",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "美国疾控中心成人免疫程序",
+      "id": "cdc-adult-imz",
+      "title": "Table 2: Adults by Medical Condition",
+      "url": "https://www.cdc.gov/vaccines/hcp/imz-schedules/adult.html",
+      "checkedAt": "2026-12-01"
+    },
+    {
+      "source": "美国疾控中心成人免疫程序",
+      "id": "cdc-adult-imz",
+      "title": "Vaccines and Other Immunizing Agents in the Adult Immunization Schedule",
+      "url": "https://www.cdc.gov/vaccines/hcp/imz-schedules/adult.html",
+      "checkedAt": "2026-12-01"
+    }
+  ]
+}
