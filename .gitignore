@@ -10,10 +10,12 @@ dist/
 .preview.log
 
 # 巡检报告由 CI 产出并作为 artifact 上传，不必入库
-reports/
+# 注意：这里必须写 reports/*（忽略目录内容）而不是 reports/（忽略整个目录）。
+# Git 规则：父目录被整体忽略后，里面所有 ! 例外都不生效——CI 全新 checkout 时
+# reports/heartbeat-last.json 会被忽略，workflow 的 git add 静默失败，心跳永远存不回去。
+reports/*
 # 例外：心跳存档必须入库——它是"上次成功运行是什么时候"的唯一记录，
-# 每周巡检拿它判断自动化是否静默死亡（2026-12-01 修：原来整个 reports/ 被忽略，
-# workflow 里的 git add 静默无效，心跳每次都拿空档判断，防死亡机制自己死了）。
+# 每周巡检拿它判断自动化是否静默死亡。
 !reports/heartbeat-last.json
 
 # 端到端用例每次跑都会重出的截图，不入库（要看就跑 npm run check:ui）

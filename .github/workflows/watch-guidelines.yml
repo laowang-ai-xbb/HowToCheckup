@@ -190,7 +190,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -n "$(git status --porcelain reports/heartbeat-last.json)" ]; then
-            git add reports/heartbeat-last.json
+            # 强制添加，绕开 ignores 规则再变动的风险（双保险，gitignore 已修对）
+            git add -f reports/heartbeat-last.json
             git commit -m "巡检心跳存档 $(date -u '+%Y-%m-%d')"
             # 并发提交（Pages 部署、巡检结论）可能让远端前进，先 rebase 再推，避免非快进拒绝。
             git pull --rebase origin main || true
