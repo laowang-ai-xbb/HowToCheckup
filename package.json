@@ -13,6 +13,8 @@
     "stats": "node tests/count-combos.mjs",
     "check:ui": "node tests/browser-check.mjs",
     "check:invariants": "node scripts/check-invariants.mjs",
+    "skill:build": "node scripts/build-skill.mjs && node scripts/build-skill.mjs --check",
+    "skill:pack": "node scripts/build-skill.mjs && node scripts/build-skill.mjs --check && node scripts/pack-skill.mjs",
     "snapshot": "node scripts/snapshot-sources.mjs",
     "apply:evidence": "node scripts/apply-evidence.mjs",
     "check:updates": "node scripts/check-updates.mjs",

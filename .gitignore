@@ -33,3 +33,8 @@ data/research/snapshots/*.pdf
 # 系统垃圾
 .DS_Store
 Thumbs.db
+
+# skill 生成产物：数据与引擎从仓库根同步生成，不入库（避免两份真相漂移）。
+# 分发包走 GitHub Release（skill-latest），不在版本库里存 zip。
+skill/dist/
+skill/*.zip

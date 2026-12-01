@@ -67,6 +67,9 @@ jobs:
         env:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
         run: |
+          # GitHub 的 shell:bash 默认带 -e（遇错即退），会把下面的 exit 0 掐断。
+          # 必须显式 set +e，让 exit_code 能写进 output，交给后面按需开 issue。
+          set +e
           set -o pipefail
           mkdir -p reports
           node scripts/check-updates.mjs --json=reports/updates.json --fail-on-change 2>&1 | tee reports/updates.txt
@@ -189,5 +192,29 @@ jobs:
           if [ -n "$(git status --porcelain reports/heartbeat-last.json)" ]; then
             git add reports/heartbeat-last.json
             git commit -m "巡检心跳存档 $(date -u '+%Y-%m-%d')"
+            # 并发提交（Pages 部署、巡检结论）可能让远端前进，先 rebase 再推，避免非快进拒绝。
+            git pull --rebase origin main || true
             git push
           fi
+
+      # skill 分发：判定数据与引擎从仓库根同步生成（唯一真相），
+      # 每次巡检后重新打包，发布到固定 tag skill-latest 的 Release —— 永远拿最新版。
+      # 生成产物不入库（见 .gitignore），避免两份数据漂移。
+      - name: 同步并打包 skill
+        if: always()
+        run: |
+          node scripts/build-skill.mjs
+          node scripts/build-skill.mjs --check
+          node scripts/pack-skill.mjs
+
+      - name: 发布 skill 到 Release
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view skill-latest >/dev/null 2>&1 \
+            || gh release create skill-latest --title "howtocheckup-skill（自动同步最新版）" \
+                 --notes "由指南更新巡检自动生成：判定规则与网页同源，数据更新后自动重新打包。每次巡检覆盖此包。" \
+                 --target main
+          gh release upload skill-latest skill/howtocheckup-skill.zip --clobber

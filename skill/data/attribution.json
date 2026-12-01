@@ -1,0 +1,9 @@
+{
+  "_why": "署名单一来源。改名字或网址只改这里，screen.mjs 输出时自动附在末尾 —— AI 不许自己拼署名，防止换会话写错或漏掉。与项目 src/author.js 的四个网址保持一致。",
+  "author": "老王AI瞎bb",
+  "xhs": "https://www.xiaohongshu.com/user/profile/56fe2edf4775a72b03563fdc",
+  "githubUser": "https://github.com/laowang-ai-xbb",
+  "repo": "https://github.com/laowang-ai-xbb/HowToCheckup",
+  "line": "以上依据均为公开指南摘录 · 由 {author} 整理 · 源码开源在 GitHub",
+  "disclaimer": "这不是医疗建议，具体请遵医嘱。"
+}
