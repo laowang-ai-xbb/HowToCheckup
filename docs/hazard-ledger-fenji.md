@@ -77,6 +77,22 @@
 - **排查记录**：6 场景枚举（105exit/78衰弱/78住院2/40便血/55咳血/55健康）+ 模块空行为逐一核对 + 截图走查。40 岁 clinic 场景无空壳；78 岁 assess 场景的空"必做"节与段内 CTA 已修；exit 页此前已收敛。心情卡（mindCard）是"身体之外"的独立卡，不属三档，`hasList=false` 时随清单一起收敛、`hasList=true` 时保留。
 - **护栏测试**：browser-check 新增 13 条 —— 78 岁衰弱页断言必做/标准项目/看你的情况/疫苗四节不渲染、seg-cta 不渲染、"不必做"节保留（C 档非空不误伤）、分享按钮与内容一致、评估卡在场、目录无空格子；40 岁便血页对照断言必做节保留、存图按钮保留。另修测试环境模拟缺口（补 setTouchEmulationEnabled + iPhone UA，原误报打印按钮）。
 
+### H12 机器升级门禁：误放行 = 多推荐一个可能有害的检查（任务2 第二步，2026-12-01）
+- **危害**：降级链路判错只是"少推荐"（安全方向）；升级链路判错是"多推荐"，而且披着"指南新版确认过"的外衣，用户和医生都更难质疑。这是全项目风险最高的一处自动化。
+- **现有护栏**：年份岗哨（只报警不执行）、降级链路（只降不升）、逐字引文校验（validate）。
+- **新增护栏（三关 + 两周 + PR，缺一不放行）**：
+  - **引文来源**：候选引文只能来自 `data/upgrade-candidates.json`（AI 起草、人工落文件）。机器绝不自己拼引文——那是编造依据，比漏升级坏得多。
+  - **关 1 逐字**：候选引文归一化后必须逐字命中新抓的原文（复用 `squash`，与 validate 同源）；抓不到原文直接拒绝。
+  - **关 2 年份/数字**：年份必须等于官方现行版（A&B 清单页 / JSON-LD datePublished / pattern 提取）；判定数字集合必须与规则 verdict/when/frequency.years 抽出的完全一致——数字变了要先人工改规则再起草，机器不猜。
+  - **关 3 连续两次**：同一候选（指纹含 ruleId/url/year/quotes/decisionNumbers）连续两次巡检一致才执行（每周一次 → 两周）；指纹变/任一关失败 → 计数归零重来。
+  - **前置关**：只对 stale/pending 动手；verified 幂等跳过；缺 strength 拒绝（validate 要求）。
+  - **白名单**：只写 status/year/quotes/checkedAt 四个字段，verdict/when/frequency/strength/grade/org/point/url 一个不碰；降级备注 reviewNote 必须抹掉。
+  - **快照同步**：放行时把新版原文写入快照并更新 `_index.json`，否则 validate 拿旧快照核新引文会失败。
+  - **测试门禁**：改完跑 `test:logic`，红了整份回滚（规则/快照/计数一起退），计数归零。
+  - **PR 留痕**：产品改动（规则+快照）走机器人 PR，可 revert 回退；连续计数直接推 main（下周要读到"已通过一次"）。PR body 写明候选指纹、三关结果、回退方法。
+- **当前状态**：候选池为空，门禁待命——上线的是护栏本身，不放行任何依据。要升级必须有人先把候选写进文件。
+- **护栏测试**：`tests/upgrade-unit.mjs` 30 条，钉死三关每个拒绝分支、连续两次的指纹/归零/清除、白名单四字段、幂等、空输入；接入 `test:logic` 与升级脚本内部门禁。
+
 ## 不变量清单（写进 tests/safety-unit.mjs）
 
 1. **闸门优先级**：ageOutOfScope > frailDowngrade > symptomStop/clinicRedFlag，gateMessage 第一个命中即返回，任何旗组合下返回唯一一条。
@@ -87,3 +103,4 @@
 6. **疫苗口径不变**：clinicRedFlag 不拦疫苗（vaccinesDeferred 只看 ageOutOfScope/frailDowngrade）。
 7. **suppressed 留痕**：每次压卡，meta.suppressed 有对应条目。
 8. **空壳收敛（browser-check 钉死）**：某档可见项目数为 0 时，该档的节标题、行、段内按钮不渲染；目录不出现该档空格子；全部档为空时操作区只留"重新填一遍"。"不必做"（C 档）有项目时保留，不误伤。
+9. **升级只升不编（upgrade-unit 钉死）**：升级只能把 stale/pending 提到 verified；引文必须来自候选文件且逐字命中新版原文；判定数字、年份、白名单外字段一个不动；同一候选连续两次一致才放行。

@@ -14,10 +14,12 @@ on:
     - cron: '0 1 * * 1'
   workflow_dispatch: # 也可以在 Actions 页面手动点一下
 
-permissions:
-  # 巡检结论要能自动降级并提交通道；无变化时不产生任何提交。
-  contents: write
-  issues: write
+  permissions:
+    # 巡检结论要能自动降级并提交通道；无变化时不产生任何提交。
+    contents: write
+    issues: write
+    # 任务2 第二步：升级门禁放行后要开机器人 PR（可 revert 回退）。
+    pull-requests: write
 
 concurrency:
   group: guideline-watch
@@ -139,6 +141,23 @@ jobs:
           node scripts/auto-apply.mjs --report=reports/updates.json --commit
 
       # 浏览器验收单独一步：自动降级不碰渲染代码，这里只做兜底报告，不阻塞上面的提交。
+      # 任务2 第二步（2026-12-01）：机器升级门禁。
+      # 和上面的降级链路方向相反，所以门槛更严：
+      #   · 引文只认候选池（AI 起草、人工落文件），机器绝不自己编；
+      #   · 三关全过（引文逐字命中新版原文 / 年份=官方现行版 / 判定数字与原规则一致）；
+      #   · 同一候选连续两次巡检一致（每周一跑 → 两周）才放行；
+      #   · 全量测试全绿才留下，红了整份回滚；
+      #   · 产品改动走机器人 PR（可 revert 回退），连续计数直接推 main（下周要读到）。
+      # 候选池为空时脚本秒退，不联网、不产生空提交 —— 当前就是待命状态。
+      - name: 机器升级门禁（三关 + 两周一致 → PR）
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/upgrade-apply.mjs --commit --pr
+
       - name: 浏览器验收（兜底）
         if: always()
         shell: bash
