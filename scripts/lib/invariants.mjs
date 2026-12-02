@@ -991,7 +991,27 @@ export const INVARIANTS = [
       return null;
     },
   },
+  {
+    id: 'decision-tag-on-card',
+    why: '老板 2026-12-02 走查：结果页卡片上看不到「预防 / 筛查 / 复查」标签。追根因：753ba23 做过渲染，后来某次合并把 atomHTML 回退成旧版，标签连同「这是复查」提示一起被吞。数据（48/48 有 decisionType）、样式（.dtag）、页尾说明（.dlegend）都还在，只有渲染漏了，且 p0-flow-check 不在 npm test 链里所以没人发现。修：补回渲染 + 守卫钉死，防再次合并回退。',
+    check(f) {
+      const v = (f['src/views13.js'] || '');
+      const css = (f['src/styles.css'] || '');
+      const rules = (() => { try { return JSON.parse(f['data/rules.json'] || '{}').rules || []; } catch { return []; } })();
+      if (!/const DT_LABEL = \{ prevent: '预防', screen: '筛查', follow: '复查' \}/.test(v)) return '决策类型标签的映射表丢了';
+      if (!/\$\{esc\(title\)\}\$\{decisionTag\(rule\)\}/.test(v)) return '卡片标题后没输出决策标签（老板看不到预防/筛查/复查）';
+      if (!/rule\.decisionType === 'follow' \? '<p class="tip"><b>这是复查：<\/b>/.test(v)) return '复查卡的「不是查一次就完」提示丢了';
+      if (!ruleTypesComplete(rules)) return '有规则缺 decisionType，卡片会漏标签';
+      if (!/\.dt-prevent\s+\{ color:/.test(css) || !/\.dt-screen\s+\{ color:/.test(css) || !/\.dt-follow\s+\{ color:/.test(css)) return '三类标签的样式少了一类';
+      if (!/卡片上的「预防 \/ 筛查 \/ 复查」是什么意思/.test(v)) return '页尾的标签解释折叠丢了';
+      return null;
+    },
+  },
 ];
+
+/** 规则决策类型是否全量覆盖（缺一条卡片就漏一个标签） */
+const ruleTypesComplete = (rules) =>
+  rules.length > 0 && rules.every((r) => ['prevent', 'screen', 'follow'].includes(r.decisionType));
 
 /** 跑一遍全部不变量，返回 [{id, ok, msg}] */
 export const runInvariants = (files) =>

@@ -437,6 +437,13 @@ const MUTATIONS = [
     to: '.bodyc .detail { padding: 4px 0 0; font-size: 15.5px; line-height: 1.7; }',
     desc: '展开文字又回到 15.5px，比卡内正文大一号（老板指出的不和谐）',
   },
+  {
+    inv: 'decision-tag-on-card',
+    file: 'src/views13.js',
+    from: '${esc(title)}${decisionTag(rule)}',
+    to: '${esc(title)}',
+    desc: '卡片标题后不再输出决策标签（模拟合并回退，老板又看不到预防/筛查/复查）',
+  },
 ];
 
 let pass = 0;

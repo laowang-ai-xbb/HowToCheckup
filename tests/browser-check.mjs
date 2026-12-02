@@ -574,6 +574,10 @@ try {
       a: q('#must .atom .an').map(h => h.innerText),
       b: q('#maybe .atom .an').map(h => h.innerText),
       c: q('#no .atom .an').map(h => h.innerText),
+      /* 老板 2026-12-02 走查：卡片上的预防/筛查/复查标签曾因合并回退整块消失，
+       * 只有 p0-flow-check 断言过它，但那个测试不在 npm test 链里。这里补一道常态守卫。 */
+      dtags: q('.atom .dtag').map(t => t.textContent.trim()),
+      followTips: q('.atom .tip').filter(t => /这是复查/.test(t.textContent)).length,
       soon: q('.soon li').map(li => li.innerText),
       hasDisclaimer: /不是医疗建议/.test(document.querySelector('.disclaim').innerText),
       evBoxes: q('.evbox').length,
@@ -588,6 +592,9 @@ try {
   check('页首不再有"共 N 项"那串数字', !result.hasSum && /标了序号/.test(result.sumHint), result.sumHint);
   check('结果页有 A/B/C 三段', result.a.length > 0 && result.b.length > 0 && result.c.length > 0,
     `A${result.a.length} B${result.b.length} C${result.c.length}`);
+  check('卡片展示决策类型标签（预防/筛查/复查）', result.dtags.length > 0
+    && result.dtags.every(t => ['预防', '筛查', '复查'].includes(t)), JSON.stringify(result.dtags.slice(0, 8)));
+  check('页尾有标签解释折叠', /预防/.test((await evaluate(`document.querySelector('.dlegend')?.textContent || ''`))));
   /* 目录按清单实况生成：每个格子都要点得着，不许有"点进去是空的" */
   const tocOK = await evaluate(`(() => {
     const links = [...document.querySelectorAll('.toc a')];

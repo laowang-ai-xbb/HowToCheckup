@@ -20,6 +20,16 @@ const esc = (s = '') => String(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
+/* 决策类型标签（P1-6，老板 2026-11-25 定）：说清这张卡"是什么性质的事"——
+ * 预防 / 筛查 / 复查。页尾 .dlegend 有解释。规则里 decisionType 全量覆盖（48/48）。
+ * 2026-12-02 老板走查发现标签消失：历史上 753ba23 加过渲染，后来某次合并把
+ * atomHTML 回退成旧版，标签/复查提示一起被吞了。这次补回并加守卫防再回退。 */
+const DT_LABEL = { prevent: '预防', screen: '筛查', follow: '复查' };
+const decisionTag = (rule) => {
+  const t = rule.decisionType && DT_LABEL[rule.decisionType];
+  return t ? `<span class="dtag dt-${esc(rule.decisionType)}">${t}</span>` : '';
+};
+
 /* ---------------- 长页面下滑引导（老板 2026-11-28）----------------
  * 结果页/依据页在手机上是三四屏长文，老年用户可能不知道往下滑。
  * 视觉完全复用问卷页的 .peek 零件（渐隐遮罩 + 青色跳动箭头 + 同款字号），
@@ -211,9 +221,11 @@ export const atomHTML = (rule, idx, key, ctx) => {
   const soft = rule.frequency.basis && rule.frequency.basis !== 'guideline';
   return `
   <article class="atom${key ? ' key' : ''}">
-    <div class="an">${key ? `<span class="kn">${idx}</span>` : ''}${esc(title)}</div>
+    <div class="an">${key ? `<span class="kn">${idx}</span>` : ''}${esc(title)}${decisionTag(rule)}</div>
     ${many ? `<p class="ids">${names.map(esc).join('、')}</p>` : ''}
     <p class="aw">${esc(rule.verdict)}</p>
+    ${rule.decisionType === 'follow' ? '<p class="tip"><b>这是复查：</b>不是查一次就完，按医生定的间隔定期做。</p>' : ''}
+    ${rule.recentlyDone ? '<p class="tip"><b>你填了最近做过这项：</b>清单仍把它列着，不代表一定要做；要不要这次跳过，请和医生确认。</p>' : ''}
     <div class="am">
       <span class="af">${esc(rule.frequency.text)}</span>
       ${mutex}
