@@ -1007,6 +1007,25 @@ export const INVARIANTS = [
       return null;
     },
   },
+  {
+    id: 'scrollhint-capsule',
+    why: '老板 2026-12-02 走查：小屏 + 必查项目少时，结果页底部全宽下滑遮罩压住「存成一张图」按钮（按钮发灰、遮罩没对比）。三方案对比后定 C：改成右下角小胶囊，不铺满视口、不盖按钮。守卫钉死胶囊结构/定位/不挡点击，并禁全宽遮罩 + .peek 零件回流（问卷页 G1 的 .peek 是另一套，不在本条管辖）。',
+    check(f) {
+      const v = (f['src/views13.js'] || '');
+      const css = (f['src/styles.css'] || '');
+      const block = css.match(/\.scrollhint \{[^}]*\}/);
+      if (!block) return '.scrollhint 样式丢了';
+      if (!/<span class="sh-chev">↓<\/span><span class="sh-t">/.test(v)) return '下滑引导不是小胶囊结构（又用回全宽 .peek-in 零件了）';
+      if (!/position: fixed; right: 12px/.test(block[0])) return '胶囊没有固定在右下角';
+      if (!/pointer-events: none/.test(block[0])) return '胶囊没有 pointer-events: none（会挡住底下的按钮）';
+      if (!/bottom: calc\(124px \+ env\(safe-area-inset-bottom, 0px\)\)/.test(block[0])) return '胶囊没有为底部按钮区留位置（会撞按钮）';
+      if (!/\.scrollhint\.off \{ opacity: 0/.test(css)) return '胶囊没有淡出逻辑';
+      if (/left: 0; right: 0; bottom: 0/.test(block[0])) return '全宽遮罩回流了（老板已否决的方案）';
+      if (/\.scrollhint \.peek-in|\.scrollhint \.peek-chev/.test(css)) return '结果页引导又复用了问卷页的遮罩零件';
+      if (!/\.scrollhint \{ display: none; \}/.test(css)) return '桌面端没有隐藏胶囊';
+      return null;
+    },
+  },
 ];
 
 /** 规则决策类型是否全量覆盖（缺一条卡片就漏一个标签） */

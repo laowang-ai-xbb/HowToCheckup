@@ -30,10 +30,13 @@ const decisionTag = (rule) => {
   return t ? `<span class="dtag dt-${esc(rule.decisionType)}">${t}</span>` : '';
 };
 
-/* ---------------- 长页面下滑引导（老板 2026-11-28）----------------
+/* ---------------- 长页面下滑引导（老板 2026-11-28 定，2026-12-02 改方案C）----------------
  * 结果页/依据页在手机上是三四屏长文，老年用户可能不知道往下滑。
- * 视觉完全复用问卷页的 .peek 零件（渐隐遮罩 + 青色跳动箭头 + 同款字号），
- * 保证"问卷里见过一次，结果页再见到就认识"。
+ *
+ * 2026-12-02 老板走查定案：原来复用问卷页的全宽渐隐遮罩（.peek），
+ * 必查项目少 + 小屏时会压住「存成一张图」按钮——按钮发灰、遮罩自己也没对比。
+ * 三方案对比后选 C：改成右下角一颗小胶囊（↓ 下滑），不铺满视口、不挡任何按钮；
+ * 它贴在按钮区上方，任何屏幕高度都不会撞车。问卷页的 G1 遮罩是另一套，不受影响。
  *
  * 触发闸门（三条都满足才出现，缺一不弹）：
  *   ① 手机视口（<600px，与 CSS 的 display:none 阈值一致）
@@ -55,7 +58,8 @@ export const mountScrollHint = (pageKey, text = '下滑') => {
     const el = document.createElement('div');
     el.className = 'scrollhint';
     el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `<div class="peek-in"><div class="peek-chev">↓</div><div class="peek-t">${esc(text)}</div></div>`;
+    // 小胶囊：横排箭头+文字，不铺满、不盖按钮（方案C，老板 2026-12-02 定）
+    el.innerHTML = `<span class="sh-chev">↓</span><span class="sh-t">${esc(text)}</span>`;
     document.body.appendChild(el);
     try { sessionStorage.setItem(KEY, '1'); } catch { /* 同上 */ }
     const off = () => {

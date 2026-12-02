@@ -968,25 +968,32 @@ html[data-ls="big"] .bodyc .detail { font-size: 16px; }
   .peek-chev { animation: none; }
 }
 
-/* ---- 长页面下滑引导（老板 2026-11-28）----
+/* ---- 长页面下滑引导（老板 2026-11-28 定，2026-12-02 改方案C）----
  * 结果页/依据页在手机上是三四屏的长文，老年用户可能不知道往下滑。
- * 复用问卷页 .peek 的全部视觉零件（渐隐遮罩 + 青色跳动箭头 + 同款文案字号），
- * 差异只在触发逻辑：这里不是"量溢出"，是"移动端 + 页面确实长 + 用户还没滚过"。
- * 出现一次就够 —— sessionStorage 记账，同一页反复刷不重复弹（骚扰比不提示更糟）。
- * 「减少动态效果」箭头不跳，文字保留；打印稿不显示（JS 侧不注入）。 */
-.scrollhint { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; pointer-events: none; }
-.scrollhint .peek-in {
-  position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%); text-align: center;
+ * 2026-12-02 老板走查：原来复用问卷页的全宽渐隐遮罩，必查少 + 小屏时
+ * 会压住底部「存成一张图」按钮（按钮发灰、遮罩也没对比）。三方案后定 C：
+ * 换成右下角一颗小胶囊，不铺满视口、不盖任何按钮。
+ * bottom 留出按钮区高度（两个按钮 + 间距 ≈ 110px）+ 安全区，贴在按钮上方；
+ * pointer-events: none 保证它连按钮边都不挡。
+ * 出现一次就够 —— sessionStorage 记账，同一页反复刷不重复弹。
+ * 「减少动态效果」箭头不跳，文字保留；打印稿不显示（全局 display:none）。 */
+.scrollhint {
+  position: fixed; right: 12px; z-index: 90; pointer-events: none;
+  bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(15, 118, 110, .95); color: #fff;
+  border-radius: 16px; padding: 7px 11px;
+  font-size: 12.5px; line-height: 1.3;
+  box-shadow: 0 4px 12px rgba(15, 118, 110, .3);
   animation: scrollhint-in .5s ease both;
 }
-@keyframes scrollhint-in { from { opacity: 0; } to { opacity: 1; } }
+.scrollhint .sh-chev { font-size: 14px; line-height: 1; }
+@keyframes scrollhint-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .scrollhint.off { opacity: 0; transition: opacity .35s ease; }
-.scrollhint .peek-chev { margin-bottom: 6px; }
-/* 桌面端不出现：鼠标滚轮是共识，遮罩在宽屏上反而挡内容 */
+/* 桌面端不出现：鼠标滚轮是共识，胶囊在宽屏上没有必要 */
 @media (min-width: 600px) { .scrollhint { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .scrollhint .peek-chev { animation: none; }
+  .scrollhint { animation: none; }
 }
 
 .veil {

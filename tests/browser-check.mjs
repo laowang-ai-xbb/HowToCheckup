@@ -689,6 +689,26 @@ try {
   check('折叠块里的「依据 N 条」仍写展开 ›', foldEv && /展开/.test(foldEv.after), JSON.stringify(foldEv));
   const resOverflow = await overflowReport();
   check('结果页无横向溢出', !resOverflow.overflow, JSON.stringify(resOverflow));
+  /* 老板 2026-12-02 走查：小屏下滑遮罩压住「存成一张图」按钮。方案C改小胶囊。
+   * 这里直接注入一颗胶囊（不走 sessionStorage 记账），量它和存图按钮的矩形——
+   * 只要两者相交就是回归。用真布局真 CSS，不是纸面断言。 */
+  const capsuleVsBtn = await evaluate(`(() => {
+    const btn = document.querySelector('[data-act=share-img]');
+    if (!btn) return { skip: true };
+    const el = document.createElement('div');
+    el.className = 'scrollhint';
+    el.innerHTML = '<span class="sh-chev">↓</span><span class="sh-t">下滑</span>';
+    document.body.appendChild(el);
+    const a = el.getBoundingClientRect(), b = btn.getBoundingClientRect();
+    const overlap = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    const out = { overlap, capsule: { t: Math.round(a.top), b: Math.round(a.bottom), l: Math.round(a.left), r: Math.round(a.right) },
+                  btn: { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) },
+                  pe: getComputedStyle(el).pointerEvents };
+    el.remove();
+    return out;
+  })()`);
+  check('下滑小胶囊不压住「存成一张图」按钮（方案C）',
+    capsuleVsBtn.skip || (!capsuleVsBtn.overlap && capsuleVsBtn.pe === 'none'), JSON.stringify(capsuleVsBtn));
   /* 老板走查的三处视觉/文案一致性：上下两个分享图按钮同色、虚线提示不许空喊、
      套餐常见项的原因不再手写 ①②③。 */
   const visualBits = await evaluate(`(() => {

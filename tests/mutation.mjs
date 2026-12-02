@@ -444,6 +444,13 @@ const MUTATIONS = [
     to: '${esc(title)}',
     desc: '卡片标题后不再输出决策标签（模拟合并回退，老板又看不到预防/筛查/复查）',
   },
+  {
+    inv: 'scrollhint-capsule',
+    file: 'src/styles.css',
+    from: 'bottom: calc(124px + env(safe-area-inset-bottom, 0px));',
+    to: 'bottom: 0; left: 0; right: 0;',
+    desc: '小胶囊退回全宽遮罩贴底（必然再次压住存图按钮，老板已否决）',
+  },
 ];
 
 let pass = 0;
