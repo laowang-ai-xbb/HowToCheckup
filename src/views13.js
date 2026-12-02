@@ -32,7 +32,7 @@ const esc = (s = '') => String(s)
  *      （骚扰一次就够；老年用户被反复闪反而慌）
  * 消失：滚动超过 140px（证明他会往下翻）或触底。
  * 减速动效：箭头不跳（CSS media query 管），文字保留。 */
-export const mountScrollHint = (pageKey, text = '往下滑 · 下面还有内容') => {
+export const mountScrollHint = (pageKey, text = '下滑') => {
   const KEY = `scrollhint-${pageKey}`;
   try {
     if (sessionStorage.getItem(KEY)) return;

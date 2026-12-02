@@ -717,11 +717,10 @@ const measureOverflowGuide = () => {
   const last = btns[btns.length - 1];
   const overflow = last ? last.getBoundingClientRect().bottom > window.innerHeight + 8 : false;
   if (!overflow) { peek.classList.add('off'); return; }
-  const n = [...app.querySelectorAll('.opt')].filter((o) => o.getBoundingClientRect().top > window.innerHeight).length;
-  const hasNext = !!app.querySelector('[data-act="multi-next"], [data-act="age-next"], [data-act="body-next"], [data-act="review-next"]');
-  tip.textContent = n > 0 && hasNext
-    ? `往下滑 · 下面还有 ${n} 个选项和「下一步」`
-    : (n > 0 ? `往下滑 · 下面还有 ${n} 个选项` : '往下滑 · 「下一步」在下面');
+  /* 老板 2026-12-02：遮罩上不再报"下面还有 N 个选项/下一步"。
+   * 那个数靠实时数屏幕外的选项得出，字体放大、折叠、测量时机一变就数错。
+   * 遮罩只做一件事：说"下滑"。有多少、是什么，让用户自己滚下去看。 */
+  tip.textContent = '下滑';
   peek.classList.remove('off');
 };
 const setupOverflowGuide = () => measureOverflowGuide();
@@ -1656,7 +1655,7 @@ const renderResult = () => {
   syncTocHeight();
   /* 手机上页面三四屏长，老年用户可能不知道往下滑 —— 引导一次（老板 2026-11-28）。
    * 分享快照（state.snapshot）是给别人看的静态页，不打扰。 */
-  if (!state.snapshot) mountScrollHint('result', '往下滑 · 下面是你的完整清单');
+  if (!state.snapshot) mountScrollHint('result', '下滑');
 
   /* 进结果页的那一瞬放一次。只在第一次 —— 补完一题回来看结果时不该再挡一遍。 */
   if (!state.eggSeen && eggFor(p)) {

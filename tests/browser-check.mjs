@@ -460,9 +460,9 @@ try {
                  text: (document.getElementById('peek-t')||{}).textContent || '',
                  fixed: p ? getComputedStyle(p).position : '', pe: p ? getComputedStyle(p).pointerEvents : '' };
       })()`);
-      check('溢出题出现下滑引导（G1），文案带剩余数量和下一步',
+      check('溢出题出现下滑引导（G1），文案只有「下滑」不带数量',
         peekOn.exists && peekOn.fixed === 'fixed' && peekOn.pe === 'none' && !peekOn.off
-        && /往下滑/.test(peekOn.text) && /下一步/.test(peekOn.text), JSON.stringify(peekOn));
+        && peekOn.text.trim() === '下滑', JSON.stringify(peekOn));
       await evaluate(`window.scrollTo(0, 400)`);
       await sleep(180);
       check('一开始往下滑引导就淡出', await evaluate(`document.getElementById('peek').classList.contains('off')`));

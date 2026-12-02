@@ -297,7 +297,7 @@ function render() {
   wire();
   /* 手机上这一页几十条依据、七八屏长，更需要下滑引导（老板 2026-11-28）。
    * 带锚点跳转进来（a=参数）时用户目标明确，不弹。 */
-  if (!anchor) mountScrollHint('evidence', '往下滑 · 每条依据都在下面');
+  if (!anchor) mountScrollHint('evidence', '下滑');
 }
 
 function wire() {

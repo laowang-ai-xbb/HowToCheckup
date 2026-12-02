@@ -963,8 +963,10 @@ export const INVARIANTS = [
       /* 老板附加条件：只在溢出时出现。这个判断是闸门，被拆掉引导会变成每题都有的装饰 */
       if (!/last\.getBoundingClientRect\(\)\.bottom > window\.innerHeight \+ 8 : false;/.test(main)) return '溢出闸门被改了（引导会在放得下的题上也出现）';
       if (!/peek\.classList\.add\('off'\); return;/.test(main)) return '放得下时没有把引导藏起来';
-      if (!/往下滑 · 下面还有/.test(main)) return '引导文案丢了（剩余数量）';
-      if (!/「下一步」在下面/.test(main)) return '引导文案丢了（只有下一步溢出的场景）';
+      /* 老板 2026-12-02：遮罩只说「下滑」，不再报剩余数量/下一步——那两个数会数错。
+       * 钉死新文案，同时禁旧文案回流，避免有人把不准确的动态数据加回来。 */
+      if (!/tip\.textContent = '下滑';/.test(main)) return '引导文案不是定稿的「下滑」';
+      if (/往下滑 · 下面还有|「下一步」在下面/.test(main)) return '旧的下滑文案（带不准确数量）回流了';
       /* 滚动监听只许藏不许显：显只能由测量触发，否则放得下的题会被误点亮 */
       if (!/if \(!peek \|\| peek\.classList\.contains\('off'\)\) return;/.test(main)) return '滚动监听没有防误显闸（会把放得下的题也点亮）';
       if (!/window\.addEventListener\('resize', \(\) => measureOverflowGuide\(\)/.test(main)) return 'resize 没有重测（转屏/放大字后闸门会失准）';
