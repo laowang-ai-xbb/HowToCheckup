@@ -1233,3 +1233,46 @@ html[data-ls="big"] .rsum { font-size: 18px; }
 .mind-tel.primary { background: var(--teal); color: #fff; border-color: var(--teal); }
 .mind-tel.primary span { color: var(--teal-soft); }
 .mind-sign { font-size: 12.5px; color: var(--ink-3); margin: 18px 0 0; }
+
+/* ---------------- 无障碍辅助样式 ----------------
+ * 涉及读屏与键盘操作，视觉均为"不可见但可访问"或"低调但清晰"：
+ * 改动前请用读屏（VoiceOver / NVDA）和纯键盘各过一遍。
+ * 1) .sr-only-live：全局播报节点，视觉隐藏但保留在无障碍树里；
+ *    display:none / visibility:hidden 会让读屏忽略内容，不能用。
+ * 2) .skip-link：键盘聚焦时从屏幕外滑入左上角，普通状态下不干扰视觉。
+ * 3) main[tabindex="-1"]:focus：去掉程序聚焦时浏览器自带的描边，避免视觉跳动。
+ * 4) .toast 带 role=status：样式不变，无需额外声明；此处仅备忘。 */
+.sr-only-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -48px;
+  z-index: 999;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #0f766e;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+main[tabindex="-1"]:focus {
+  outline: none;
+}

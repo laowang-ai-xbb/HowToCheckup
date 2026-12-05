@@ -40,3 +40,6 @@ Thumbs.db
 # 分发包走 GitHub Release（skill-latest），不在版本库里存 zip。
 skill/dist/
 skill/*.zip
+
+# 无障碍树导出产物：跑 npm run a11y:tree 即时生成，含本机时间戳/localhost，不入库
+docs/a11y-tree-*

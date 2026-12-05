@@ -12,6 +12,7 @@
     "validate": "node scripts/validate.mjs",
     "stats": "node tests/count-combos.mjs",
     "check:ui": "node tests/browser-check.mjs",
+    "a11y:tree": "node scripts/gen-a11y-tree.mjs",
     "check:invariants": "node scripts/check-invariants.mjs",
     "skill:build": "node scripts/build-skill.mjs && node scripts/build-skill.mjs --check",
     "skill:pack": "node scripts/build-skill.mjs && node scripts/build-skill.mjs --check && node scripts/pack-skill.mjs",

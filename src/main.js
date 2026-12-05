@@ -28,6 +28,27 @@ import {
 
 const app = document.getElementById('app');
 
+/* ---------------- 读屏播报通道（live region） ----------------
+ *
+ * 为什么需要：整个应用是 SPA，换题/换页只是 #app 的 innerHTML 重绘，
+ * 浏览器不会触发任何导航事件 —— 读屏用户听不到"换了新页面"，会以为点按钮没反应。
+ * 做法很朴素：在 body 上挂一个固定的 role=status 节点（它不随重绘消失），
+ * 每次渲染完往里写一句该页的摘要，读屏会自动把新内容念出来。
+ * 用 polite 不用 assertive：正文没有生死攸关到要打断用户正在听的内容；
+ * 急诊层是例外，它自己带 role=alertdialog + 焦点移入，行为更重。
+ */
+const srLive = document.createElement('div');
+srLive.id = 'sr-live';
+srLive.setAttribute('role', 'status');
+srLive.setAttribute('aria-live', 'polite');
+srLive.className = 'sr-only-live';
+document.body.appendChild(srLive);
+const announce = (msg) => {
+  // 先清空再在下一帧写入：同字符连续两次写入，部分读屏不会重新播报
+  srLive.textContent = '';
+  requestAnimationFrame(() => { srLive.textContent = msg; });
+};
+
 /* 端能力只算一次：它决定按钮给不给、文案怎么写。
    放在模块顶层而不是渲染函数里，是为了避免每次重绘都去问一遍 matchMedia。 */
 const ENV = detectEnv(readEnv());
@@ -86,6 +107,15 @@ const state = {
 
 const esc = (s = '') =>
   String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------------- 键盘/读屏跳转链接（skip link） ----------------
+ *
+ * 每个视图的第一个可聚焦元素是品牌 logo 或按钮，键盘用户想进正文要连按 Tab
+ * 穿过整块头部。跳转链接是标准解法：第一个 Tab 就能命中，回车直接跳到 main。
+ * hidden 的话读屏也听不到，所以用"移出屏幕但不隐藏"的经典做法。
+ */
+const skipLinkHTML = () =>
+  `<a class="skip-link" href="#main-content">跳到主要内容</a>`;
 
 /* ---------------- 大字偏好存 URL ----------------
  *
@@ -212,7 +242,8 @@ const renderBroken = () => {
   // 混成一句话会让第二种人以为"是链接坏了"，然后反复去点一个本来就没坏的东西。
   const cut = hasPayload;
   app.innerHTML = `
-  <main class="screen">
+  ${skipLinkHTML()}
+  <main class="screen" id="main-content" tabindex="-1">
     ${brandHTML()}
     <h1>${cut ? '这个链接<br /><em>不完整</em>' : '这里<br /><em>还没有清单</em>'}</h1>
     <p class="lede">${
@@ -331,7 +362,8 @@ const creditsHTML = (cls = '') => `
 
 const renderStart = () => {
   app.innerHTML = `
-  <main class="screen home">
+  ${skipLinkHTML()}
+  <main class="screen home" id="main-content" tabindex="-1">
     ${/* 老板 2026-11-23 选方案 1：首页右上角一枚小胶囊，和品牌同一行、靠右。
          为什么不是页尾、不是主按钮下面：首页只有一件事要人做（填年龄看清单），
          分享是"顺手"不是"任务"，摆在视线上方但不抢焦点 —— 想发的人一眼看见，
@@ -598,9 +630,13 @@ const renderQuiz = () => {
   } else if (q.kind === 'body') {
     body = bodyQ.body;
   } else if (q.kind === 'single') {
-    body = `<div class="opts">` + q.options.map((o, i) => {
+    /* 单选组的语义：role=radiogroup + 每个选项 role=radio aria-checked。
+     * 以前按钮只有视觉上的 .on 高亮，读屏听不出"当前选的是哪一项"；
+     * 回看旧题时，听不出选中态的用户会以为要重答一遍。 */
+    body = `<div class="opts" role="radiogroup" aria-labelledby="qtitle">` + q.options.map((o, i) => {
       const on = cur === o.v ? ' on' : '';
-      return `<button class="opt${on}" data-act="pick" data-i="${i}">
+      return `<button class="opt${on}" data-act="pick" data-i="${i}" role="radio"
+        aria-checked="${cur === o.v ? 'true' : 'false'}">
         <span class="opt-l">${esc(o.l)}</span>
         ${o.sub ? `<span class="opt-sub">${esc(o.sub)}</span>` : ''}
       </button>`;
@@ -608,7 +644,7 @@ const renderQuiz = () => {
   } else {
     const dunno = cur === 'unknown';
     const arr = Array.isArray(cur) ? cur : [];
-    body = `<div class="opts two-col${q.redFlag ? ' redflags' : ''}">` + q.options.map((o, i) => {
+    body = `<div class="opts two-col${q.redFlag ? ' redflags' : ''}" role="group" aria-labelledby="qtitle">` + q.options.map((o, i) => {
       const on = arr.includes(o.v) ? ' on' : '';
       /* 2026-11-26 老板走查：红旗题的选项长得和别的多选不一样（红橙边框、选中变红橙底）。
        * 颜色本想标急诊/门诊，但同一屏一半红一半橙反而让人犹豫"这题和刚才那些是不是不一样"。
@@ -627,7 +663,8 @@ const renderQuiz = () => {
   }
 
   app.innerHTML = `
-  <main class="screen">
+  ${skipLinkHTML()}
+  <main class="screen" id="main-content" tabindex="-1">
     <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100"
          aria-valuenow="${pct}" aria-label="填写进度">
       <div class="bar" style="width:${pct}%"></div>
@@ -699,6 +736,12 @@ const renderQuiz = () => {
     document.getElementById('qtitle').focus({ preventScroll: true });
   }
   setupOverflowGuide();
+
+  /* 读屏播报：换题后念"第几题，共几题，题面"；不换题（多选原地重绘）不重复打扰。
+   * 题面文字走 #qtitle —— aria-label 不写死文案，标题改了一处就同步。 */
+  if (q.kind !== 'body' || stepped) {
+    announce(`${stepped ? `第 ${state.step + 1} 题，共 ${total} 题。` : ''}${q.title}${q.hint ? `。${q.kind === 'body' && state.profile.bodyMode === 'shape' ? BODY_SHAPE_HINT : q.hint}` : ''}`);
+  }
 };
 
 /* ---- 溢出引导（G1 · 老板 2026-11-24 拍板）----
@@ -1177,9 +1220,11 @@ const showEgg = () => {
   wrap.addEventListener('click', closeEgg);
   document.body.appendChild(wrap);
   wrap.classList.add('show');
+  // 焦点移入弹层：aria-modal 层打开时焦点必须落在层内，
+  // 否则读屏还停留在被遮住的清单上，与视觉不同步
+  wrap.querySelector('.veil-btn').focus({ preventScroll: true });
   if (calm) wrap.classList.add('calm');
   wrap._eggTimer = setTimeout(closeEgg, 3000);
-  wrap.querySelector('[data-egg="go"]').focus({ preventScroll: true });
 };
 
 /* ---------------- 体型卡 ----------------
@@ -1558,7 +1603,8 @@ const renderResult = () => {
    * 原横幅的"收起 / 看要问医生的话"两个动作，"问什么"已写进就诊卡的「问医生」行。 */
 
   app.innerHTML = `
-  <main class="screen result v13">
+  ${skipLinkHTML()}
+  <main class="screen result v13" id="main-content" tabindex="-1">
   <div class="doc">
     <header class="rhead">
       <div class="rwho">${p.age} 岁 · ${p.gender === 'female' ? '女' : '男'}${body.bmi ? ` · BMI ${body.bmi.toFixed(1)}` : ''}</div>
@@ -1656,6 +1702,13 @@ const renderResult = () => {
   /* 手机上页面三四屏长，老年用户可能不知道往下滑 —— 引导一次（老板 2026-11-28）。
    * 分享快照（state.snapshot）是给别人看的静态页，不打扰。 */
   if (!state.snapshot) mountScrollHint('result', '下滑');
+
+  /* 读屏播报清单概要：三档各多少项。长页面读屏用户先听概要，
+   * 再决定按目录跳转还是顺序听。 */
+  announce(`清单已生成。${p.age} 岁，${p.gender === 'female' ? '女' : '男'}。`
+    + [A_REST.length && `建议做 ${A_REST.length} 项`, baseIds.length && `标准项目 ${baseIds.length} 项`,
+       b.B.length && `需要你自己定 ${b.B.length} 项`, b.C.length && `建议不做 ${b.C.length} 项`]
+      .filter(Boolean).join('，') + '。详情按目录跳转。');
 
   /* 进结果页的那一瞬放一次。只在第一次 —— 补完一题回来看结果时不该再挡一遍。 */
   if (!state.eggSeen && eggFor(p)) {
@@ -1775,6 +1828,7 @@ const closeSheet = () => {
 const toast = (msg) => {
   const t = document.createElement('div');
   t.className = 'toast';
+  t.setAttribute('role', 'status'); // toast 也是视觉反馈，读屏需要播报
   t.textContent = msg;
   document.body.appendChild(t);
   setTimeout(() => t.classList.add('show'), 10);
@@ -2033,6 +2087,20 @@ const render = () => {
   else if (state.view === 'quiz') renderQuiz();
   else if (state.view === 'broken') renderBroken();
   else renderResult();
+  refocusMainIfNeeded();
+};
+
+/* 每次视图渲染后：把焦点挪进 main（仅在焦点还留在被替换掉的旧 DOM 里时）。
+ * innerHTML 重绘会静默丢焦点 —— body 上焦点的读屏用户会"失去位置"。
+ * tabindex=-1 的 main 保证可编程聚焦而不进 Tab 序列。 */
+const refocusMainIfNeeded = () => {
+  requestAnimationFrame(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) {
+      const main = document.getElementById('main-content');
+      if (main) main.focus({ preventScroll: true });
+    }
+  });
 };
 
 // 所有模态层都要能被 Esc 关掉，不然键盘/读屏用户被困在里面。
