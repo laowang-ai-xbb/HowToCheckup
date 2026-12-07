@@ -6,7 +6,7 @@ import './styles.css';
 /* 结果页与依据页的排版件（老板 2026-11-22 定的那版「结论卡」）。
    这套版式先在设计稿里定稿，再搬进产品；结果页与依据页共用同一份样式文件，改一处要两边一起看。 */
 import './v13.css';
-import { emptyProfile, evaluate, evaluateDetailed, upcoming, ruleLabel, vaccinesFor, vaccineMeta, mutexNotes, redFlagHits, RED_FLAG_LABEL, SYMPTOM_MAP, visitCard, NET_TEXT, rules as allRules } from './engine.js';
+import { emptyProfile, evaluate, evaluateDetailed, upcoming, ruleLabel, catalogById, vaccinesFor, vaccineMeta, mutexNotes, redFlagHits, RED_FLAG_LABEL, SYMPTOM_MAP, visitCard, NET_TEXT, rules as allRules } from './engine.js';
 import { gateMessage, vaccinesDeferred } from '../scripts/lib/safety.mjs';
 import { questions, activeQuestions, SHAPE_OPTIONS } from './questions.js';
 import { bmiOf, bodyLevel, cutsFor, bodyOf, BODY_EVIDENCE } from './body.js';
@@ -1769,9 +1769,20 @@ const shareLabel = (r) => ruleLabel(r);
 const shareLines = () => {
   const b = evaluate(state.profile);
   const toItem = (r, withFreq) => ({ label: shareLabel(r), freq: withFreq ? r.frequency.text : '' });
+  /* 老板 2026-12-07：图上「基础体检项目」要把具体 20 个子项全列出来，
+   * 让人拿着图就能和医生逐项沟通，而不是只给一句"每年 1 次"。
+   * 数据源与结果页「每年都做的标准 N 项」同一份规则：base-package.catalogIds。 */
+  const baseR = allRules.find((r) => r.id === 'base-package');
+  const baseItems = baseR
+    ? (baseR.catalogIds || []).map((id) => ({ label: catalogById.get(id)?.name || id, freq: '' }))
+    : [];
   return {
     buckets: b,
-    a: b.A.filter((r) => !r.hidden).map((r) => toItem(r, true)),
+    base: baseItems,
+    baseFreq: baseR?.frequency?.text || '',
+    /* 2026-12-07：基础套餐已单独成组列出全部子项，A 组里那条同名规则要去掉，
+     * 否则同一项在图上出现两次（老板要的是能拿图跟医生逐项沟通，重复只会误导）。 */
+    a: b.A.filter((r) => !r.hidden && r.id !== 'base-package').map((r) => toItem(r, true)),
     b: b.B.filter((r) => !r.hidden).map((r) => toItem(r, true)),
     c: b.C.filter((r) => !r.hidden).map((r) => toItem(r, false)),
   };
@@ -2029,17 +2040,22 @@ app.addEventListener('click', async (ev) => {
   }
   if (act === 'share-img') {
     const p = state.profile;
-    const { a, b, c } = shareLines();
+    const { a, b, c, base, baseFreq } = shareLines();
     // 手机上画 750px 的图要几十毫秒，给个即时反馈，免得用户以为没点上
     btn.disabled = true;
     btn.textContent = '正在生成…';
     let dataUrl = null;
     try {
       dataUrl = renderShareCard({
+        /* UI 测试注入 __shareDrawn 时收集图上文字，用来断言"20 项真的画上去了"。
+         * 生产环境 window 上没这个字段，传 undefined，零开销。 */
+        __drawn: window.__shareDrawn,
         ageLine: `${p.age} 岁 · ${p.gender === 'female' ? '女' : '男'}`,
         groups: [
+          { title: '基础体检项目', color: '#0f766e', items: base, compact: true,
+            note: '基础体检项目 —— ' + baseFreq },
           { title: 'A · 建议做', color: '#0f766e', items: a },
-          { title: 'B · 你来定', color: '#b45309', items: b },
+          { title: 'B · 你来定', color: '#b45309', items: b, note: '需你和医生商量决定' },
           { title: 'C · 建议不做', color: '#8a857a', items: c },
         ],
       });

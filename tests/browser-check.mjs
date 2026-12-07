@@ -673,14 +673,19 @@ try {
     extrasUI.hasFree && extrasUI.freeOpen === false && extrasUI.freeTitle === '国家免费检测', JSON.stringify(extrasUI.freeTitle));
   check('「国家免费检测」排在洗牙前面', extrasUI.freeBeforeScaling === true, JSON.stringify({ free: extrasUI.freeBeforeScaling }));
   check('52 岁（未满 65）不显示 65+ 免费体检卡', !extrasUI.elderCard, JSON.stringify(extrasUI.elderCard));
-  check('国民体质检测卡已写「测体能，不是查病」且以当地公告为准',
-    /测体能，不是查病/.test(extrasUI.bodyText) && /以当地公告为准/.test(extrasUI.bodyText));
+  check('国民体质检测卡写明不替代医学体检、带身份证、以当地公告为准',
+    /不替代医学体检/.test(extrasUI.bodyText) && /需带身份证/.test(extrasUI.bodyText)
+      && /以当地公告为准/.test(extrasUI.bodyText));
   check('结果页有「嚼槟榔，请多看一眼」且默认收起、排在洗牙后',
     extrasUI.hasBetel && extrasUI.betelOpen === false && extrasUI.betelTitle === '嚼槟榔，请多看一眼'
       && extrasUI.betelAfterScaling === true,
     JSON.stringify({ open: extrasUI.betelOpen, after: extrasUI.betelAfterScaling }));
-  check('槟榔卡含 IARC 依据且不承诺加筛查',
-    /IARC/.test(extrasUI.betelText) && /不会因为你嚼槟榔就加一项筛查/.test(extrasUI.betelText));
+  check('槟榔卡按定稿含风险提示、三条建议与 IARC 依据',
+    /风险提示：槟榔是 IARC/.test(extrasUI.betelText)
+      && /戒嚼是最有效的一步/.test(extrasUI.betelText)
+      && /到口腔科做一次口腔黏膜检查/.test(extrasUI.betelText)
+      && /该看医生的信号/.test(extrasUI.betelText)
+      && /IARC Monographs 第 85 卷（2004）/.test(extrasUI.betelText));
   check('两张延伸卡不进目录、不进清单计数', !extrasUI.inToc);
   /* 回到顶部两个入口（R9 第 4 条）：浮动那颗要带字、页尾还要有一颗。
    * 老板在 PC 上说"没有按钮"——白底圆钮太淡、又要滚两屏才出现，等于没有。 */
@@ -1008,6 +1013,22 @@ try {
     }))()`);
     check('分歧说明出现在具体项目卡内', disp.cardCount >= 1 && /有分歧|咨询/.test(disp.inCard.join('')), JSON.stringify(disp));
     check('顶部不再有分歧模块', !disp.top, JSON.stringify(disp));
+    /* 老板 2026-12-07：B 档按优先级 + 与本人答案的相关度排。
+     * 另起一份画像：45 岁、糖尿病家族史 → 命中「糖尿病家族史：加一次糖化」这条具体卡，
+     * 它应排在胸片/心脏彩超/甲功这类"无症状常规边界项"前。 */
+    const bp = Buffer.from(JSON.stringify({
+      age: 45, gender: 'male', smoking: 'no', familyHistory: ['diabetes'],
+    })).toString('base64url');
+    await goto(BASE + '/');
+    await goto(`${BASE}/r.html#p=${bp}`);
+    await waitFor(`!!document.querySelector('.actions') && /45 岁/.test((document.querySelector('.rwho') || {}).innerText || '')`, 'B 档排序画像结果页');
+    await sleep(200);
+    const bOrder = await evaluate(`[...document.querySelectorAll('#maybe .atom .an')].map(h => h.textContent.trim())`);
+    const firstSpecific = bOrder.findIndex((t) => /糖化血红蛋白/.test(t));
+    const firstBroad = bOrder.findIndex((t) => /胸部\s*X\s*线|胸片|心脏彩超|甲状腺功能/.test(t));
+    check('B 档：有家族史等相关卡排在宽泛边界项前',
+      firstSpecific >= 0 && (firstBroad < 0 || firstSpecific < firstBroad),
+      `specific@${firstSpecific} broad@${firstBroad} · ${bOrder.join(' | ')}`);
   }
 
   // ---- 3.25 3.3bis demo：界线变化统一进「年龄到了，这些检查会变」模块 ----
@@ -1828,6 +1849,7 @@ try {
   // ---- 4d. 分享图：canvas 画得出来、尺寸对、不是空白 ----
   // 这条路最容易静默失败（字体没加载、跨域污染、toDataURL 抛错都只会白屏），
   // 所以既看它弹没弹，也看图上真的有没有像素。
+  await evaluate(`window.__shareDrawn = []`);
   await evaluate(`document.querySelector('[data-act=share-img]').click()`);
   const gotSheet = await waitFor(`!!document.querySelector('.sheet .sheet-img')`, '分享图层', 6000).catch(() => false);
   const img = gotSheet ? await evaluate(`(() => {
@@ -1835,8 +1857,27 @@ try {
     return { w: im.naturalWidth, h: im.naturalHeight, bytes: im.src.length };
   })()`) : null;
   check('点「存成一张图」能出图', gotSheet === true);
-  check('分享图宽 750（微信转发不糊）且高度合理', img && img.w === 750 && img.h > 600 && img.h <= 2000, JSON.stringify(img));
+  /* 2026-12-07：基础项目 20 项列全后图变长，MAX_H 由 2000 放宽到 2600
+   * （微信长图上限约 15000，2000 是过度保守）。仍守住宽度 750 与硬上限。 */
+  check('分享图宽 750（微信转发不糊）且高度合理', img && img.w === 750 && img.h > 600 && img.h <= 2600, JSON.stringify(img));
   check('分享图不是空白（数据量够）', img && img.bytes > 20000, String(img && img.bytes));
+  /* 老板 2026-12-07：图上的「基础体检项目」必须列出全部 20 项具体子项，
+   * 让人能拿着图跟医生逐项沟通；B 组小字也要真画在图上。 */
+  const drawn = await evaluate(`window.__shareDrawn || []`);
+  const dText = drawn.join(' | ');
+  check('分享图画出了「基础体检项目」组标题与小字',
+    drawn.includes('基础体检项目')
+      && drawn.some((t) => /^基础体检项目 —— 每年 1 次/.test(t || '')), dText.slice(0, 200));
+  check('分享图列出全部 20 项基础项目（可与医生逐项沟通）',
+    ['一般检查','内科检查','心电图','血常规','尿常规','腹部超声','人体成分分析']
+      .every((k) => drawn.some((t) => t && t.includes(k)))
+      && drawn.filter((t) => t && /检查|常规|心电|肝功能|肾功能|血糖|血脂|尿酸|超声|问卷|同型半胱氨酸|人体成分/.test(t)).length >= 20,
+    dText.slice(0, 260));
+  check('分享图 B 组带小字「需你和医生商量决定」',
+    drawn.includes('需你和医生商量决定'), dText.slice(0, 260));
+  check('基础项目只在基础组出现一次，A 组不重复列出',
+    drawn.filter((t) => t === '基础体检项目').length === 1,
+    String(drawn.filter((t) => t === '基础体检项目').length));
   await sleep(450); // 等淡入过渡走完再截图，否则截到半透明的中间态
   await shot('17-share-sheet');
   await evaluate(`document.querySelector('[data-act=close-sheet]').click()`);

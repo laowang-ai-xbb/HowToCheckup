@@ -28,8 +28,12 @@
 
 const W = 750;
 const PAD = 56;          // 页边距：头部、卡片、脚注共用同一条左右边线
-const MAX_H = 2000;      // 微信转发压缩上限（文件头第 3 条）
-const MIN_SCALE = 0.72;  // 等比缩小的下限：再小字就没法读了，宁可裁内容
+/* 微信长图高度上限约 15000px（宽度 750px 建议值不变）。老版本这里写死 2000
+ * 是过度保守：20 项基础项目列全后会把字号压到 0.72 倍、还差点被裁。
+ * 2026-12-07 放宽到 2600：图长一点没关系，字清楚、内容不被裁才是第一位
+ * （老板要的是"拿着图跟医生逐项沟通"）。 */
+const MAX_H = 2600;
+const MIN_SCALE = 0.85;  // 等比缩小下限：再小字就没法读了
 const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
 
 const C = {
@@ -80,6 +84,11 @@ const rrect = (ctx, x, y, w, h, r) => {
  * @returns {string|null} dataURL
  */
 export const renderShareCard = (d) => {
+  /* 测试钩子：传入 __drawn 数组时，把真正画到 canvas 上的文字记下来。
+   * UI 测试靠它验证"图上确实列了 20 项基础项目、B 组小字在图上"——
+   * canvas 的像素没法可靠 OCR，这是最稳的可观测手段。不传就零开销。 */
+  const drawn = d.__drawn;
+  const mark = (text) => { if (drawn) drawn.push(String(text)); };
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = 2600; // 长布留足余量（内容上限是 MAX_H=2000），最后按实际高度裁
@@ -154,11 +163,23 @@ export const renderShareCard = (d) => {
 
       setFont(29 * s, '700', C.ink); // 组标题
       let yy = top + CP + 32 * s;    // 组标题基线
+      /* 组小字（老板 2026-12-07）：B 组「需你和医生商量决定」、基础组标注频次。
+       * 测量与绘制同走这里，绝不只在一处加高度 —— 否则画出来会压住下一行。 */
+      if (g.note) {
+        setFont(18 * s, '400', C.ink3);
+        yy += 26 * s;
+        const noteLines = wrap(ctx, g.note, textW).length;
+        yy += (noteLines - 1) * 24 * s;
+      }
+      /* 基础项目 20 项用略紧的行距/字号，保持可读又不把图撑得过长。 */
+      const step = g.compact ? 12 * s : GAP.l * s;
+      const itemFs = g.compact ? 23 : 27;
+      const lineH = g.compact ? 32 : 38;
       for (const it of g.items) {
-        yy += GAP.l * s; // 组标题→首条、以及条与条之间的统一间距
-        setFont(27 * s, '500', C.ink);
+        yy += step; // 组标题→首条、以及条与条之间的统一间距
+        setFont(itemFs * s, '500', C.ink);
         const lines = wrap(ctx, it.label, textW);
-        yy += (lines.length - 1) * 38 * s; // 折行只推进多出来的行
+        yy += (lines.length - 1) * lineH * s; // 折行只推进多出来的行
         if (it.freq) {
           setFont(20 * s, '400', C.ink3);
           const fl = wrap(ctx, it.freq, textW).length;
@@ -183,16 +204,29 @@ export const renderShareCard = (d) => {
         dot(PAD + CP + 7 * s, hy - 10 * s, 7 * s, g.color);
         setFont(29 * s, '700', C.ink);
         ctx.fillText(g.title, PAD + CP + 26 * s, hy);
+        mark(g.title);
 
         // 条目：圆点标记挂首行，正文与所有折行、频率对齐 textX
         let iy = hy;
+        if (g.note) {
+          setFont(18 * s, '400', C.ink3);
+          iy += 26 * s;
+          const noteLines = wrap(ctx, g.note, textW);
+          noteLines.forEach((ln, i) => ctx.fillText(ln, textX, iy + i * 24 * s));
+          mark(g.note);
+          iy += (noteLines.length - 1) * 24 * s;
+        }
+        const step = g.compact ? 12 * s : GAP.l * s;
+        const itemFs = g.compact ? 23 : 27;
+        const lineH = g.compact ? 32 : 38;
         for (const it of g.items) {
-          iy += GAP.l * s;
+          iy += step;
           dot(PAD + CP + 8 * s, iy - 9 * s, 3.5 * s, g.color); // 先画色点再设字色，避免 fillStyle 被带走
-          setFont(27 * s, '500', C.ink);
+          setFont(itemFs * s, '500', C.ink);
           const lines = wrap(ctx, it.label, textW);
-          lines.forEach((ln, i) => ctx.fillText(ln, textX, iy + i * 38 * s));
-          iy += (lines.length - 1) * 38 * s;
+          lines.forEach((ln, i) => ctx.fillText(ln, textX, iy + i * lineH * s));
+          mark(it.label);
+          iy += (lines.length - 1) * lineH * s;
           if (it.freq) {
             setFont(20 * s, '400', C.ink3);
             for (const ln of wrap(ctx, it.freq, textW)) {

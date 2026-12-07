@@ -11,7 +11,7 @@
 import rulesJson from '../data/rules.json' with { type: 'json' };
 import catalogJson from '../data/catalog.json' with { type: 'json' };
 import vaccinesJson from '../data/vaccines.json' with { type: 'json' };
-import { match } from '../scripts/lib/match.mjs';
+import { match, matchLeaf } from '../scripts/lib/match.mjs';
 import { applySafety } from '../scripts/lib/safety.mjs';
 
 export const rules = rulesJson.rules;
@@ -278,6 +278,41 @@ export const visitCard = (profile, gate, hits) => {
  *  em 变体不显示（急诊都打了 120，没有"等门诊"可言）。 */
 export const NET_TEXT = '等门诊的这几天里，如果出现：大口呕血或便血量大、发高烧、剧烈腹痛、呼吸困难加重——不要等，直接急诊。';
 
+/**
+ * B 档「看你的情况」的展示排序（老板 2026-12-07：按优先级和相关性高低排）。
+ *
+ * 只排展示顺序，绝不改判定：规则是否命中、进不进清单，全由 match() 决定，
+ * 这里只在已经命中的 B 桶内部重新排队。A/C 桶完全不动。
+ *
+ * 两条排序键：
+ *   ① 优先级：规则显式 priority（数值小在前）。当前 B 档都没写，按 0 处理。
+ *   ② 相关性：数这条规则的 when 里有多少个"具体个人条件"真的命中了当前用户 ——
+ *      familyHistory / pastHistory / hpStatus / smoking / pregnant / 职业暴露 等，
+ *      每个命中 +10。ageMin / ageMax / gender / none 不计分：它们是宽泛门槛，
+ *      人人都沾边，拿来排序等于没排。
+ *   ③ 同分时保持 rules.json 里的原始顺序（稳定排序，避免每次渲染跳动）。
+ */
+const SPECIFIC_FIELDS = new Set([
+  'familyHistory', 'pastHistory', 'hpStatus', 'smoking', 'pregnant',
+  'occupationDust', 'occupationTypes', 'occupationAgents', 'occupationYears',
+  'secondhand', 'secondhandYears', 'smokingQuitYears', 'packYears',
+]);
+/** 递归数 when 里命中的具体条件个数；只往下钻 any / all，none 是排除门槛不算相关度 */
+const specificity = (when, profile) => {
+  let n = 0;
+  for (const [k, v] of Object.entries(when || {})) {
+    if (k === 'any' || k === 'all') { n += v.reduce((s, c) => s + specificity(c, profile), 0); continue; }
+    if (k === 'none' || k === 'ageMin' || k === 'ageMax' || k === 'gender') continue;
+    if (SPECIFIC_FIELDS.has(k) && matchLeaf(k, v, profile)) n += 1;
+  }
+  return n;
+};
+const sortBForDisplay = (list, profile) => list
+  .map((r, i) => ({ r, i, score: specificity(r.when, profile) }))
+  .sort((a, b) => (a.r.priority ?? 0) - (b.r.priority ?? 0)
+    || b.score - a.score || a.i - b.i)
+  .map((x) => x.r);
+
 /** 跑一遍规则：规则匹配 + 展示归一 + 最近做过标记，不做临床安全后处理。
  *  对外入口 evaluate() 在此之上再套 applySafety。 */
 const evaluateBase = (profile) => {
@@ -292,8 +327,10 @@ const evaluateBase = (profile) => {
   }
   const sortRule = (a, b) => (a.priority ?? 999) - (b.priority ?? 999);
   buckets.A.sort(sortRule);
-  buckets.B.sort(sortRule);
   buckets.C.sort(sortRule);
+  /* B 档按「优先级 + 与本人在答案的相关度」排（老板 2026-12-07），
+   * 只重排展示顺序；判定集合完全不变。 */
+  buckets.B = sortBForDisplay(buckets.B, profile);
 
   /* ---- 同一个检查项只出现一次 ----
    * 老板 2026-11-21 的话：「还有没有其他检查项会出现类似的问题，全面排查并解决。」

@@ -102,10 +102,17 @@ const MUTATIONS = [
     desc: '把基础套餐短名改回带括号说明的长名',
   },
   {
+    inv: 'b-sort-display-only',
+    file: 'src/engine.js',
+    from: 'buckets.B = sortBForDisplay(buckets.B, profile);',
+    to: 'buckets.A = sortBForDisplay(buckets.A, profile);',
+    desc: '把 B 档展示排序错用到 A 档，污染必做清单顺序',
+  },
+  {
     inv: 'share-image-no-summary',
     file: 'src/main.js',
-    from: "        groups: [\n          { title: 'A · 建议做'",
-    to: "        summary: ['建议做 5 项'],\n        groups: [\n          { title: 'A · 建议做'",
+    from: "        groups: [\n          { title: '基础体检项目'",
+    to: "        summary: ['建议做 5 项'],\n        groups: [\n          { title: '基础体检项目'",
     desc: '又把统计摘要传给分享图',
   },
   {

@@ -237,6 +237,21 @@ export const INVARIANTS = [
     },
   },
   {
+    id: 'b-sort-display-only',
+    why: 'B 档排序只重排展示顺序，绝不能改判定集合：规则是否命中由 match() 决定；A/C 桶的排序也不能被带动。',
+    check(f) {
+      const e = f['src/engine.js'] || '';
+      if (!/sortBForDisplay/.test(e) || !/specificity/.test(e)) return 'B 档相关性排序函数不见了';
+      if (!/buckets\.B\s*=\s*sortBForDisplay\(buckets\.B, profile\)/.test(e)) return 'B 桶没有使用展示排序';
+      if (/buckets\.A\s*=\s*sortBForDisplay/.test(e) || /buckets\.C\s*=\s*sortBForDisplay/.test(e)) return 'A/C 桶被 B 排序污染了';
+      // 判定循环必须在排序之前：排序只对已经命中的规则重排，不能反过来影响 match
+      const loop = e.indexOf('if (!match(rule.when, profile)) continue;');
+      const sort = e.indexOf('buckets.B = sortBForDisplay');
+      if (loop < 0 || sort < 0 || sort < loop) return 'B 排序跑到匹配前面了，会改变判定';
+      return null;
+    },
+  },
+  {
     id: 'free-extras-position-and-order',
     why: '老板 2026-12-07 定的位置：国家免费检测在常规项目下、洗牙前；槟榔提醒「嚼槟榔，请多看一眼」在洗牙后。两者默认收起，不进清单计数，也不进存图打印。',
     check(f) {
