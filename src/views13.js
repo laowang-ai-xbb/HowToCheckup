@@ -15,6 +15,7 @@
 import { catalogById, itemNames, ruleLabel } from './engine.js';
 import { evCount, evRows, splitOrg, stOf, liveEv } from './evfmt.js';
 import { staleHint } from '../scripts/lib/stale-hint.mjs';
+import { freeServicesHTML, betelNoteHTML } from './free-services.js';
 
 const esc = (s = '') => String(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -404,8 +405,16 @@ const scalingHTML = (rule, ctx) => {
   </div>`;
 };
 
-export const baseHTML = ({ ids, baseRule, claimed, scaling }, ctx) => {
-  if (!ids.length) return '';
+export const baseHTML = ({ ids, baseRule, claimed, scaling, profile }, ctx) => {
+  /* 老板 2026-12-07 定的两张延伸卡：国家免费检测（常规项目下、洗牙前）、
+   * 槟榔提醒（洗牙下）。两者都不进 A/B/C 计数、不进存图打印；快照模式不渲染
+   * （main.js 在快照时把 profile 传 null）。 */
+  const freeHTML = profile ? freeServicesHTML(profile) : '';
+  const betelHTML = profile ? betelNoteHTML() : '';
+  const extras = freeHTML + betelHTML;
+  if (!ids.length) {
+    return extras ? `<section id="free-extras" class="extra-sec">${extras}</section>` : '';
+  }
   const used = new Set(BASE_GROUPS.flatMap((g) => g.ids));
   const other = ids.filter((id) => !used.has(id));
   /* 别名归一：FIT 和便潜血是同一项（catalog.json 的 sameAs）。
@@ -431,7 +440,9 @@ export const baseHTML = ({ ids, baseRule, claimed, scaling }, ctx) => {
     ${other.length ? `<div class="bgrp"><h3>其他<span>${other.length}</span></h3><div class="chips">${other.map(chip).join('')}</div></div>` : ''}
     ${dup ? '<p class="tip">带虚线的项目在专项里已经说过，同一项只做一次。</p>' : ''}
     ${evBoxHTML(rows, { href: ctx.href('base-all'), hint: '为什么"人人每年都查"', allText: '在依据页看这份目录的原文 ›' })}
+    ${freeHTML}
     ${scalingHTML(scaling, ctx)}
+    ${betelHTML}
   </section>`;
 };
 

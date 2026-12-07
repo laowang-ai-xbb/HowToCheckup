@@ -25,7 +25,7 @@ export const loadSources = (root = '.') => {
     'src/main.js', 'src/share.js', 'src/questions.js', 'src/engine.js', 'src/env.js', 'src/body.js', 'src/styles.css',
     'src/author.js',
     'src/egg.js',
-    'src/v13.css', 'src/views13.js', 'src/evidence.js', 'src/evfmt.js', 'src/print-sheet.js',
+    'src/v13.css', 'src/views13.js', 'src/evidence.js', 'src/evfmt.js', 'src/print-sheet.js', 'src/free-services.js',
     'data/rules.json', 'data/inputs.schema.json', 'data/where.json', 'data/egg.json', 'data/fingerprint.json',
     'tests/browser-check.mjs',
   ];
@@ -233,6 +233,30 @@ export const INVARIANTS = [
     check(f) {
       const s = f['src/views13.js'] || '';
       if (/GRADE/.test(s)) return '疫苗依据又写回了 GRADE 内部说明';
+      return null;
+    },
+  },
+  {
+    id: 'free-extras-position-and-order',
+    why: '老板 2026-12-07 定的位置：国家免费检测在常规项目下、洗牙前；槟榔提醒「嚼槟榔，请多看一眼」在洗牙后。两者默认收起，不进清单计数，也不进存图打印。',
+    check(f) {
+      const v = f['src/views13.js'] || '';
+      const ext = f['src/free-services.js'] || '';
+      const main = f['src/main.js'] || '';
+      if (!/freeServicesHTML/.test(v) || !/betelNoteHTML/.test(v)) return '结果页没有渲染两张延伸卡';
+      // 位置：baseHTML 里 evBoxHTML(...) → extras → </section>，extras 内部先免费后槟榔
+      const at = (s) => v.lastIndexOf('$' + '{' + s + '}');
+      const ev = v.indexOf('allText: \'在依据页看这份目录的原文 ›\'');
+      const free = at('freeHTML');
+      const scaling = v.lastIndexOf('${scalingHTML(scaling, ctx)}');
+      const betel = at('betelHTML');
+      if ([ev, free, scaling, betel].some((i) => i < 0)) return '找不到常规项目四段插入点';
+      if (!(ev < free && free < scaling && scaling < betel)) return '顺序错了：应为 依据 → 国家免费检测 → 洗牙 → 槟榔';
+      // 默认收起：两个 details 都无 open 属性
+      if (!/<details class="risknote fsmod"/.test(ext) || !/<details class="risknote" data-note="betel"/.test(ext)) return '延伸卡壳子被改了';
+      if (/<details[^>]*\sopen[\s>]/.test(ext)) return '延伸卡默认展开了（应默认收起）';
+      // 快照不渲染
+      if (!/profile:\s*state\.snapshot\s*\?\s*null\s*:\s*p/.test(main)) return '快照模式仍会渲染延伸卡（政策会过期，不能随快照传播）';
       return null;
     },
   },

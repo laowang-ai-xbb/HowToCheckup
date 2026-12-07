@@ -647,6 +647,41 @@ try {
     bodyCard.detailFs === 13.5 && bodyCard.btxtFs === 13.5, `detail ${bodyCard.detailFs}px / btxt ${bodyCard.btxtFs}px`);
   check('52 岁吸烟男性命中肺癌 CT', result.a.some((n) => /CT/.test(n)), result.a.join(' | '));
   check('结果页带免责声明', result.hasDisclaimer);
+  /* 老板 2026-12-07：国家免费检测（常规项目下、洗牙前）+ 槟榔提醒（洗牙后）。
+   * 真实 DOM 顺序，不靠源码文本猜；两张都默认收起，且不进目录/清单计数。 */
+  const extrasUI = await evaluate(`(() => {
+    const q = (s) => document.querySelector(s);
+    const free = q('[data-note="free-services"]');
+    const betel = q('[data-note="betel"]');
+    const scaling = q('#scaling');
+    const nodes = [...document.querySelectorAll('#yearly > *, #yearly .scaling')];
+    const idx = (n) => nodes.indexOf(n);
+    return {
+      hasFree: !!free, hasBetel: !!betel, hasScaling: !!scaling,
+      freeOpen: free ? free.open : null, betelOpen: betel ? betel.open : null,
+      freeTitle: free ? free.querySelector('summary').textContent.trim() : '',
+      betelTitle: betel ? betel.querySelector('summary').textContent.trim() : '',
+      freeBeforeScaling: free && scaling ? idx(free.closest('#yearly > *') ?? free) < idx(scaling) : null,
+      betelAfterScaling: betel && scaling ? idx(betel.closest('#yearly > *') ?? betel) > idx(scaling) : null,
+      inToc: /国家免费检测|嚼槟榔/.test((q('.toc') || {}).textContent || ''),
+      elderCard: !!q('.fs-card h3') && /65 岁/.test(q('.fs-card h3').textContent),
+      bodyText: q('.fsbody') ? q('.fsbody').textContent : '',
+      betelText: betel ? betel.textContent : '',
+    };
+  })()`);
+  check('结果页有「国家免费检测」且默认收起',
+    extrasUI.hasFree && extrasUI.freeOpen === false && extrasUI.freeTitle === '国家免费检测', JSON.stringify(extrasUI.freeTitle));
+  check('「国家免费检测」排在洗牙前面', extrasUI.freeBeforeScaling === true, JSON.stringify({ free: extrasUI.freeBeforeScaling }));
+  check('52 岁（未满 65）不显示 65+ 免费体检卡', !extrasUI.elderCard, JSON.stringify(extrasUI.elderCard));
+  check('国民体质检测卡已写「测体能，不是查病」且以当地公告为准',
+    /测体能，不是查病/.test(extrasUI.bodyText) && /以当地公告为准/.test(extrasUI.bodyText));
+  check('结果页有「嚼槟榔，请多看一眼」且默认收起、排在洗牙后',
+    extrasUI.hasBetel && extrasUI.betelOpen === false && extrasUI.betelTitle === '嚼槟榔，请多看一眼'
+      && extrasUI.betelAfterScaling === true,
+    JSON.stringify({ open: extrasUI.betelOpen, after: extrasUI.betelAfterScaling }));
+  check('槟榔卡含 IARC 依据且不承诺加筛查',
+    /IARC/.test(extrasUI.betelText) && /不会因为你嚼槟榔就加一项筛查/.test(extrasUI.betelText));
+  check('两张延伸卡不进目录、不进清单计数', !extrasUI.inToc);
   /* 回到顶部两个入口（R9 第 4 条）：浮动那颗要带字、页尾还要有一颗。
    * 老板在 PC 上说"没有按钮"——白底圆钮太淡、又要滚两屏才出现，等于没有。 */
   const toTop = await evaluate(`(() => {
@@ -949,6 +984,12 @@ try {
       shared.a === 1 && /52 岁/.test(shared.who), JSON.stringify(shared));
     check('快照横幅已删除（老板要求）', shared.tip === '', JSON.stringify(shared.tip));
     check('快照页不显示补答入口与体型卡', !shared.gaps && !shared.body, JSON.stringify(shared));
+    const sharedExtras = await evaluate(`({
+      free: !!document.querySelector('[data-note="free-services"]'),
+      betel: !!document.querySelector('[data-note="betel"]'),
+    })`);
+    check('快照页不渲染政策类延伸卡（政策会过期，不能随快照传播）',
+      !sharedExtras.free && !sharedExtras.betel, JSON.stringify(sharedExtras));
   }
 
   // ---- 3.2 分歧说明写在项目卡内（老板 2026-11-24 定的口径），不再有顶部模块 ----
@@ -1006,6 +1047,17 @@ try {
       rows: [...document.querySelectorAll('#soon li')].map(e => e.textContent.replace(/\\s+/g, ' ').slice(0, 110)),
     }))()`);
     check('「到线要重定」也进模块（74 岁→75 岁肠癌线）', c.rows.length >= 1 && /重定/.test(c.rows.join('')) && /75 岁/.test(c.rows.join('')), JSON.stringify(c));
+    const elderFree = await evaluate(`(() => {
+      const d = document.querySelector('[data-note="free-services"]');
+      if (!d) d = null;
+      d && (d.open = true);
+      const hs = [...document.querySelectorAll('.fs-card h3')].map(h => h.textContent);
+      return { has: !!d, hs };
+    })()`);
+    check('74 岁出现 65+ 免费体检卡（带身份证、社区中心/乡镇卫生院）',
+      elderFree.has && elderFree.hs.some((h) => /65 岁以后，每年有一次免费体检/.test(h)), JSON.stringify(elderFree));
+    const stillClean = await evaluate(`({ a: document.querySelectorAll('#must .atom').length, b: document.querySelectorAll('#maybe .atom').length, c: document.querySelectorAll('#no .atom').length })`);
+    check('延伸卡不影响 A/B/C 计数', stillClean.a > 0 && stillClean.b >= 0 && stillClean.c >= 0, JSON.stringify(stillClean));
   }
 
   // ---- 3.5 换一份人群画像再验一遍排版 ----

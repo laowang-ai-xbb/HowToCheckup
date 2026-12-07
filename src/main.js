@@ -1648,7 +1648,10 @@ const renderResult = () => {
         <button class="btn primary big seg-cta" data-act="share-img">存成一张图，发给家人</button>
       </section>` : ''}
 
-      ${hasList ? /* 老板 2026-11-26 定：标准项目放在「看你的情况」前面（先看人人都做的，再看要自己定的）。 */ baseHTML({ ids: baseIds, baseRule, claimed, scaling: scalingRule }, ctx) : ''}
+      ${/* 老板 2026-12-07 定：国家免费检测 + 槟榔提醒两张延伸卡放在标准项目里
+          （常规项目下、洗牙前 / 洗牙后）。它们不进 A/B/C 计数，也不能被 hasList 挡住 ——
+          无标准项目时仍要显示，所以这段单独渲染。快照模式不渲染。 */ ''}
+      ${baseHTML({ ids: baseIds, baseRule, claimed, scaling: scalingRule, profile: state.snapshot ? null : p }, ctx)}
       ${!state.snapshot ? riskNoteHTML('oil', p) : ''}
       ${b.B.length ? `
       <section id="maybe">

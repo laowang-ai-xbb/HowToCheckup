@@ -619,6 +619,13 @@
   /* ---- 结果页里的两张风险提示卡（默认折叠）----
    * 它们不是 A/B/C 项目，所以不进 .rows、不进目录计数；放在相关段落之后，
    * 想看的人自己点开。样式沿用卡片边框 + 虚线分隔，不加新配色。 */
+  /* 2026-12-07 老板定的两张延伸卡：复用 .risknote 折叠壳，内部两张小卡平铺。 */
+  .extra-sec { margin: 18px 0; }
+  .fsbody .fs-card + .fs-card { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .fs-card h3 { margin: 6px 0 4px; font-size: 14px; line-height: 1.6; color: var(--ink); }
+  .fs-card p { margin: 5px 0; }
+  html[data-ls="big"] .fs-card h3 { font-size: 16px; }
+
   .risknote { margin: 18px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
   .risknote > summary {
     list-style: none; cursor: pointer; padding: 13px 14px;
