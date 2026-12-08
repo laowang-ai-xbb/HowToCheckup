@@ -2050,6 +2050,8 @@ app.addEventListener('click', async (ev) => {
         /* UI 测试注入 __shareDrawn 时收集图上文字，用来断言"20 项真的画上去了"。
          * 生产环境 window 上没这个字段，传 undefined，零开销。 */
         __drawn: window.__shareDrawn,
+        /* 2026-12-08：坐标钩子，测试断言"基础项目每行间距 >= 字号"，防文字再叠在一起 */
+        __rows: window.__shareRows,
         ageLine: `${p.age} 岁 · ${p.gender === 'female' ? '女' : '男'}`,
         groups: [
           { title: '基础体检项目', color: '#0f766e', items: base, compact: true,

@@ -30,9 +30,11 @@ const W = 750;
 const PAD = 56;          // 页边距：头部、卡片、脚注共用同一条左右边线
 /* 微信长图高度上限约 15000px（宽度 750px 建议值不变）。老版本这里写死 2000
  * 是过度保守：20 项基础项目列全后会把字号压到 0.72 倍、还差点被裁。
- * 2026-12-07 放宽到 2600：图长一点没关系，字清楚、内容不被裁才是第一位
- * （老板要的是"拿着图跟医生逐项沟通"）。 */
-const MAX_H = 2600;
+ * 2026-12-07 放宽到 2600；2026-12-08 再放到 2800 —— 起因是走查发现基础项目
+ * 子项文字压在一起（紧凑档行距 12px < 字号 23px）。把行距修到可读值后图会更高，
+ * 放宽上限让整版不必缩放（scale 保持 1，字号原样清晰）。图长一点没关系，
+ * 字清楚、内容不被裁才是第一位（老板要的是"拿着图跟医生逐项沟通"）。 */
+const MAX_H = 2800;
 const MIN_SCALE = 0.85;  // 等比缩小下限：再小字就没法读了
 const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
 
@@ -89,9 +91,16 @@ export const renderShareCard = (d) => {
    * canvas 的像素没法可靠 OCR，这是最稳的可观测手段。不传就零开销。 */
   const drawn = d.__drawn;
   const mark = (text) => { if (drawn) drawn.push(String(text)); };
+  /* 2026-12-08：走查发现基础项目子项文字叠在一起后补的坐标钩子。
+   * __drawn 只能证明"文字画出来了"，证明不了"文字没叠"。这里额外记录每条的
+   * 首行基线 y、字号、所属组，测试据此断言相邻条目间距 >= 字号 —— 直接守住可读性。 */
+  const rows = d.__rows;
+  const row = (text, y, size, group) => {
+    if (rows) rows.push({ text: String(text), y, size, group });
+  };
   const canvas = document.createElement('canvas');
   canvas.width = W;
-  canvas.height = 2600; // 长布留足余量（内容上限是 MAX_H=2000），最后按实际高度裁
+  canvas.height = 3000; // 长布留足余量（内容上限 MAX_H=2800，画布要更高才不会先被它裁掉），最后按实际高度裁
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
@@ -171,10 +180,13 @@ export const renderShareCard = (d) => {
         const noteLines = wrap(ctx, g.note, textW).length;
         yy += (noteLines - 1) * 24 * s;
       }
-      /* 基础项目 20 项用略紧的行距/字号，保持可读又不把图撑得过长。 */
-      const step = g.compact ? 12 * s : GAP.l * s;
+      /* 基础项目 20 项：紧凑归紧凑，但行距绝不能小于字号。
+       * 2026-12-08 修复：旧值 step=12 / itemFs=23 —— 行距比字还小，
+       * 20 个子项全叠在一起没法读（老板走查发现）。现在 step=34 > 字号 23，
+       * lineH=36 留给折行，保证每条之间留白、逐项可读。 */
+      const step = g.compact ? 34 * s : GAP.l * s;
       const itemFs = g.compact ? 23 : 27;
-      const lineH = g.compact ? 32 : 38;
+      const lineH = g.compact ? 36 : 38;
       for (const it of g.items) {
         yy += step; // 组标题→首条、以及条与条之间的统一间距
         setFont(itemFs * s, '500', C.ink);
@@ -216,9 +228,9 @@ export const renderShareCard = (d) => {
           mark(g.note);
           iy += (noteLines.length - 1) * 24 * s;
         }
-        const step = g.compact ? 12 * s : GAP.l * s;
+        const step = g.compact ? 34 * s : GAP.l * s;
         const itemFs = g.compact ? 23 : 27;
-        const lineH = g.compact ? 32 : 38;
+        const lineH = g.compact ? 36 : 38;
         for (const it of g.items) {
           iy += step;
           dot(PAD + CP + 8 * s, iy - 9 * s, 3.5 * s, g.color); // 先画色点再设字色，避免 fillStyle 被带走
@@ -226,6 +238,7 @@ export const renderShareCard = (d) => {
           const lines = wrap(ctx, it.label, textW);
           lines.forEach((ln, i) => ctx.fillText(ln, textX, iy + i * lineH * s));
           mark(it.label);
+          row(it.label, iy, itemFs * s, g.title);
           iy += (lines.length - 1) * lineH * s;
           if (it.freq) {
             setFont(20 * s, '400', C.ink3);

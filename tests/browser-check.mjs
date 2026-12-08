@@ -1849,7 +1849,7 @@ try {
   // ---- 4d. 分享图：canvas 画得出来、尺寸对、不是空白 ----
   // 这条路最容易静默失败（字体没加载、跨域污染、toDataURL 抛错都只会白屏），
   // 所以既看它弹没弹，也看图上真的有没有像素。
-  await evaluate(`window.__shareDrawn = []`);
+  await evaluate(`window.__shareDrawn = []; window.__shareRows = []`);
   await evaluate(`document.querySelector('[data-act=share-img]').click()`);
   const gotSheet = await waitFor(`!!document.querySelector('.sheet .sheet-img')`, '分享图层', 6000).catch(() => false);
   const img = gotSheet ? await evaluate(`(() => {
@@ -1878,6 +1878,22 @@ try {
   check('基础项目只在基础组出现一次，A 组不重复列出',
     drawn.filter((t) => t === '基础体检项目').length === 1,
     String(drawn.filter((t) => t === '基础体检项目').length));
+  /* 老板 2026-12-08 走查：基础项目子项文字全压在一起没法读。
+   * 根因是 compact 档行距 12px < 字号 23px。这里直接量画布上相邻条目的
+   * 基线间距，断言 >= 字号，守住"逐项可读"——这是 __drawn 查不出来的。 */
+  const rows = await evaluate(`(() => {
+    const r = window.__shareRows || [];
+    const base = r.filter((x) => x.group === '基础体检项目');
+    let minGap = Infinity, pair = null;
+    for (let i = 1; i < base.length; i++) {
+      const gap = base[i].y - base[i - 1].y;
+      if (gap < minGap) { minGap = gap; pair = [base[i - 1].text, base[i].text]; }
+    }
+    return { count: base.length, minGap, pair, sizes: base.map((x) => x.size) };
+  })()`);
+  check('基础项目每行基线间距 >= 字号（文字不重叠）',
+    rows.count >= 20 && rows.minGap >= Math.min(...rows.sizes) - 1,
+    `${rows.count} 项 · 最小间距 ${rows.minGap.toFixed(1)}px · 字号 ${Math.min(...rows.sizes).toFixed(1)}px · 最挤相邻 ${JSON.stringify(rows.pair)}`);
   await sleep(450); // 等淡入过渡走完再截图，否则截到半透明的中间态
   await shot('17-share-sheet');
   await evaluate(`document.querySelector('[data-act=close-sheet]').click()`);
