@@ -6,7 +6,7 @@ import './styles.css';
 /* 结果页与依据页的排版件（老板 2026-11-22 定的那版「结论卡」）。
    这套版式先在设计稿里定稿，再搬进产品；结果页与依据页共用同一份样式文件，改一处要两边一起看。 */
 import './v13.css';
-import { emptyProfile, evaluate, evaluateDetailed, upcoming, ruleLabel, catalogById, vaccinesFor, vaccineMeta, mutexNotes, redFlagHits, RED_FLAG_LABEL, SYMPTOM_MAP, visitCard, NET_TEXT, rules as allRules } from './engine.js';
+import { emptyProfile, evaluate, evaluateDetailed, upcoming, ruleLabel, catalogById, vaccinesFor, vaccineMeta, mutexNotes, redFlagHits, RED_FLAG_LABEL, SYMPTOM_MAP, visitCard, NET_TEXT, derivedFlags, rules as allRules } from './engine.js';
 import { gateMessage, vaccinesDeferred } from '../scripts/lib/safety.mjs';
 import { questions, activeQuestions, SHAPE_OPTIONS } from './questions.js';
 import { bmiOf, bodyLevel, cutsFor, bodyOf, BODY_EVIDENCE } from './body.js';
@@ -1570,6 +1570,8 @@ const renderResult = () => {
     /* 老板 2026-11-28：B 档卡依据折叠里的"为什么在你这"。
      * 闭包把当前画像 p 传进去，views13 的 triggerReason 逐条生成文案。 */
     triggerReason: (rule) => triggerReason(rule, p),
+    /* 派生标记（BMI 偏低等）：nudge 提示按它命中显示；快照模式 p 为 null，返回空。 */
+    derived: derivedFlags(p),
   };
 
   /* 目录按清单实况生成：没有疫苗就不出现「疫苗」那一格。

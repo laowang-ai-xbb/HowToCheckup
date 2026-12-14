@@ -15,7 +15,7 @@ import {
   bmiOf, bodyLevel, cutsFor, waistLevel, weightLossNote, bodyOf, BMI_CUTS, adviceFor, BODY_EVIDENCE,
 } from '../src/body.js';
 import { SHAPE_OPTIONS, questions } from '../src/questions.js';
-import { emptyProfile } from '../src/engine.js';
+import { emptyProfile, derivedFlags, evaluate } from '../src/engine.js';
 
 let pass = 0;
 let fail = 0;
@@ -154,6 +154,40 @@ check('体型卡把依据画出来', /bodyEvidenceHTML\(\)/.test(mainText) && /B
 check('那句"不改变清单"的免责已经删掉', !/体型不参与上面清单的判定/.test(mainText) && !/不改变上面任何一条/.test(mainText));
 check('降级态也说明这句提示不准', /准不到哪去/.test(mainText));
 check('掉秤提示同时提到肌少症', /肌少症/.test(readFileSync(new URL('../src/body.js', import.meta.url), 'utf8')));
+
+/* ---- 11. BMI 偏低 ↔ 甲功卡呼应（老板 2026-12-15 定稿，问题 3 方案 A+B）----
+ * 三件事必须机器守：
+ *   ① 体型卡偏低档出现"跟医生提一下"，且不说"该查"（USPSTF 仍是证据不足，不越线）；
+ *   ② 派生标记 bmiLow 只认 body.js 的界值（单一事实源）；
+ *   ③ relevance 只动 B 桶展示顺序，判定集合必须分毫不变。
+ */
+{
+  const lowAdult = bodyLevel(17, 40);
+  const lowOld = bodyLevel(18, 70);
+  check('偏低档给 2 条建议（原 1 条 + 甲功提醒）', lowAdult.advice.length === 2, String(lowAdult.advice.length));
+  check('甲功提醒标题就事论事', lowAdult.advice[1].t === '体检时把甲状腺功能跟医生提一下', lowAdult.advice[1].t);
+  check('老人版说明不同（不典型甲亢）', lowOld.advice[1].d.includes('不典型'), lowOld.advice[1].d);
+  check('提醒口径不越线（不说"该查/建议查"）',
+    !/该查|建议查|应该查/.test(lowAdult.advice[1].t + lowAdult.advice[1].d));
+
+  const pLow = emptyProfile();
+  pLow.age = 30; pLow.gender = 'male'; pLow.bodyHeight = 170; pLow.bodyWeight = 50; // BMI 17.3
+  const pOk = { ...pLow, bodyWeight: 70 };                                        // BMI 24.2
+  check('BMI 17.3 → bmiLow 命中', derivedFlags(pLow).bmiLow === true, JSON.stringify(derivedFlags(pLow)));
+  check('BMI 24.2 → 不派生', 'bmiLow' in derivedFlags(pOk) === false, JSON.stringify(derivedFlags(pOk)));
+  check('没填身高体重 → 空派生（快照模式安全）', Object.keys(derivedFlags(emptyProfile())).length === 0);
+
+  const bLow = evaluate(pLow);
+  const bOk = evaluate(pOk);
+  const idSets = (b) => ['A', 'B', 'C'].map((k) => b[k].map((r) => r.id).sort().join('|'));
+  check('判定集合分毫不变（A/B/C 三桶 id 集合一致）',
+    JSON.stringify(idSets(bLow)) === JSON.stringify(idSets(bOk)));
+  const idxTsh = (b) => b.B.findIndex((r) => r.id === 'tsh-screening');
+  check('甲功在两个画像里都命中 B 档', idxTsh(bLow) >= 0 && idxTsh(bOk) >= 0);
+  check('体重偏低时甲功卡在 B 档更靠前', idxTsh(bLow) < idxTsh(bOk),
+    `low=${idxTsh(bLow)} ok=${idxTsh(bOk)}`);
+  check('体重偏低时甲功卡进 B 档前三位', idxTsh(bLow) < 3, String(idxTsh(bLow)));
+}
 
 console.log(`\n${pass}/${pass + fail} 通过`);
 if (fail) process.exit(1);

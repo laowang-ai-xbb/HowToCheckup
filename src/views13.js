@@ -229,12 +229,18 @@ export const atomHTML = (rule, idx, key, ctx) => {
     <div class="an">${key ? `<span class="kn">${idx}</span>` : ''}${esc(title)}${decisionTag(rule)}</div>
     ${many ? `<p class="ids">${names.map(esc).join('、')}</p>` : ''}
     <p class="aw">${esc(rule.verdict)}</p>
+    ${/* nudge（2026-12-15 老板定稿）：派生条件命中才显示的一行（如 BMI 偏低 → 甲功卡）。
+          快照模式 ctx.derived 为空对象，恒不显示——不能给原主人之外的人派生结论。 */ ''}
+    ${rule.nudge && ctx.derived?.[rule.nudge.derived] ? `<p class="tip atom-nudge">${esc(rule.nudge.text)}</p>` : ''}
     ${rule.decisionType === 'follow' ? '<p class="tip"><b>这是复查：</b>不是查一次就完，按医生定的间隔定期做。</p>' : ''}
     ${rule.recentlyDone ? '<p class="tip"><b>你填了最近做过这项：</b>清单仍把它列着，不代表一定要做；要不要这次跳过，请和医生确认。</p>' : ''}
     <div class="am">
       <span class="af">${esc(rule.frequency.text)}</span>
       ${mutex}
     </div>
+    ${/* explain（2026-12-15 老板定稿）：卡片内的通用小知识（如胸片"拍几张"）。
+          数据驱动，挂在规则上；校验器管格式和长度，不写死在渲染层。 */ ''}
+    ${rule.explain ? `<p class="tip"><b>${esc(rule.explain.t)}</b> ${esc(rule.explain.d)}</p>` : ''}
     ${/* 分歧说明写在这条项目卡内（老板定的口径），不放顶部模块。
           样式沿用 .tip 的字号与颜色，只加一道细左边线做安静的视觉标记。 */ ''}
     ${ctx.disputeFor && ctx.disputeFor(rule.id) ? `<p class="tip atom-dispute"><b>指南结论有分歧：</b>${esc(ctx.disputeFor(rule.id))}</p>` : ''}

@@ -76,5 +76,40 @@ const ldct = (doc) => doc.rules.find((r) => r.id === 'lung-ldct-high-risk');
   check('缺字段：删 followup_path 被抓到', code !== 0 && /followup_path/.test(out), out.slice(-300));
 }
 
+/* ---- 卡片级补充字段（2026-12-15 老板定稿的 explain / nudge / relevance）----
+ * 三个字段都是"渲染层不兜底、错了校验期爆"，所以每种错法都要有负例钉住。 */
+const tsh = (doc) => doc.rules.find((r) => r.id === 'tsh-screening');
+const chest = (doc) => doc.rules.find((r) => r.id === 'chest-xray-routine');
+// 6. explain.d 超长（防卡片破版，上限 220 字）
+{
+  const { code, out } = runWith((d) => { chest(d).explain.d = '长'.repeat(221); });
+  check('explain：说明超 220 字被抓到', code !== 0 && /explain\.d/.test(out), out.slice(-300));
+}
+// 7. explain 缺一半（只有 t 没有 d）
+{
+  const { code, out } = runWith((d) => { delete chest(d).explain.d; });
+  check('explain：缺 d 被抓到', code !== 0 && /explain/.test(out), out.slice(-300));
+}
+// 8. nudge.derived 用了白名单外的派生名
+{
+  const { code, out } = runWith((d) => { tsh(d).nudge.derived = 'bodyFatHigh'; });
+  check('nudge：白名单外的派生名被抓到', code !== 0 && /nudge\.derived/.test(out), out.slice(-300));
+}
+// 9. nudge.text 超长（上限 80 字）
+{
+  const { code, out } = runWith((d) => { tsh(d).nudge.text = '啰'.repeat(81); });
+  check('nudge：文案超 80 字被抓到', code !== 0 && /nudge\.text/.test(out), out.slice(-300));
+}
+// 10. relevance.weight 乱填（只允许 10）
+{
+  const { code, out } = runWith((d) => { tsh(d).relevance[0].weight = 99; });
+  check('relevance：weight 不是 10 被抓到', code !== 0 && /weight/.test(out), out.slice(-300));
+}
+// 11. relevance.derived 白名单外
+{
+  const { code, out } = runWith((d) => { tsh(d).relevance[0].derived = 'ageOld'; });
+  check('relevance：白名单外的派生名被抓到', code !== 0 && /relevance\[0\]\.derived/.test(out), out.slice(-300));
+}
+
 console.log(`\n${pass}/${pass + fails.length} 通过`);
 if (fails.length) process.exit(1);

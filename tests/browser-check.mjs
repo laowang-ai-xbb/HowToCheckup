@@ -702,6 +702,56 @@ try {
       && /国卫办医函〔2022〕76号/.test(extrasUI.nutritionText)
       && !/别指望查个|缺什么套餐|抽血查全套/.test(extrasUI.nutritionText));
   check('三张延伸卡不进目录、不进清单计数', !extrasUI.inToc);
+  /* ---- 2026-12-15 老板定稿（问题 3 A+B + 胸片"拍几张"）----
+   * 用手造画像码直接开一份 BMI 17.3 的 30 岁男结果页，不重新走问卷：
+   *   ① 甲功卡进 B 档前三位（relevance 生效）；
+   *   ② 甲功卡上出现 nudge 一行（derivedFlags 命中）；
+   *   ③ 胸片卡带「拍几张」说明；
+   *   ④ 整页无横向溢出（新 tip 不得破版）。 */
+  {
+    const lowBmiCode = Buffer.from(JSON.stringify({
+      age: 30, gender: 'male', smoking: 'no', packYears: 0, alcohol: 'none',
+      bodyMode: 'bmi', bodyHeight: 170, bodyWeight: 50,
+    })).toString('base64url');
+    await goto(BASE + '/r.html#p=' + lowBmiCode);
+    await waitFor(`!!document.querySelector('.actions') && /30 岁/.test((document.querySelector('.rwho') || {}).innerText || '')`, '结果页（BMI 偏低画像）');
+    const lowBmi = await evaluate(`(() => {
+      const bTitles = [...document.querySelectorAll('#maybe .atom .an')].map((h) => h.innerText);
+      const tshCard = [...document.querySelectorAll('#maybe .atom')]
+        .find((a) => /甲状腺功能/.test((a.querySelector('.an') || {}).innerText || ''));
+      const chestCard = [...document.querySelectorAll('.atom')]
+        .find((a) => /胸部\\s*X\\s*线/.test((a.querySelector('.an') || {}).innerText || ''));
+      return {
+        tshIdx: bTitles.findIndex((t) => /甲状腺功能/.test(t)),
+        tshNudge: tshCard ? ((tshCard.querySelector('.atom-nudge') || {}).innerText || '') : null,
+        chestExplain: chestCard
+          ? [...chestCard.querySelectorAll('.tip')].some((t) => /胸片拍几张/.test(t.textContent) && /正位/.test(t.textContent))
+          : null,
+      };
+    })()`);
+    check('BMI 偏低画像：甲功卡进 B 档前三位', lowBmi.tshIdx >= 0 && lowBmi.tshIdx < 3, String(lowBmi.tshIdx));
+    check('BMI 偏低画像：甲功卡显示「体重偏低」提示行',
+      /体重偏低/.test(lowBmi.tshNudge || '') && /跟医生说说/.test(lowBmi.tshNudge || ''), lowBmi.tshNudge || '(无)');
+    check('胸片卡含「拍几张」说明（正位/侧位口径都在）', lowBmi.chestExplain === true);
+    check('BMI 偏低画像页无横向溢出', !overflowReport().overflow);
+    /* 反向：同样的人换成正常体重（BMI 24.2），提示行必须消失 —— nudge 不能人人可见 */
+    const okBmiCode = Buffer.from(JSON.stringify({
+      age: 30, gender: 'male', smoking: 'no', packYears: 0, alcohol: 'none',
+      bodyMode: 'bmi', bodyHeight: 170, bodyWeight: 70,
+    })).toString('base64url');
+    await goto(BASE + '/r.html#p=' + okBmiCode);
+    await waitFor(`!!document.querySelector('.actions') && /30 岁/.test((document.querySelector('.rwho') || {}).innerText || '')`, '结果页（正常体重画像）');
+    const okBmi = await evaluate(`(() => {
+      const tshCard = [...document.querySelectorAll('#maybe .atom')]
+        .find((a) => /甲状腺功能/.test((a.querySelector('.an') || {}).innerText || ''));
+      return { nudge: tshCard ? (tshCard.querySelector('.atom-nudge') || {}).innerText || '' : '' };
+    })()`);
+    check('正常体重：甲功卡不显示提示行', !okBmi.nudge, okBmi.nudge || '(干净)');
+    /* 回到 52 岁画像页：后面还有一批断言（虚线/存图按钮/依据形态）指着这份页面，
+     * 我这两轮 goto 把上下文切走了，不导航回来它们就会测错人。 */
+    await goto(BASE + '/r.html#p=' + firstShareCode);
+    await waitFor(`!!document.querySelector('.actions') && /52 岁/.test((document.querySelector('.rwho') || {}).innerText || '')`, '回到 52 岁画像结果页');
+  }
   /* 回到顶部两个入口（R9 第 4 条）：浮动那颗要带字、页尾还要有一颗。
    * 老板在 PC 上说"没有按钮"——白底圆钮太淡、又要滚两屏才出现，等于没有。 */
   const toTop = await evaluate(`(() => {

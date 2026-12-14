@@ -13,6 +13,7 @@ import catalogJson from '../data/catalog.json' with { type: 'json' };
 import vaccinesJson from '../data/vaccines.json' with { type: 'json' };
 import { match, matchLeaf } from '../scripts/lib/match.mjs';
 import { applySafety } from '../scripts/lib/safety.mjs';
+import { bmiOf, bodyLevel } from './body.js';
 
 export const rules = rulesJson.rules;
 export const catalogById = new Map(catalogJson.items.map((i) => [i.id, i]));
@@ -307,11 +308,30 @@ const specificity = (when, profile) => {
   }
   return n;
 };
-const sortBForDisplay = (list, profile) => list
-  .map((r, i) => ({ r, i, score: specificity(r.when, profile) }))
-  .sort((a, b) => (a.r.priority ?? 0) - (b.r.priority ?? 0)
-    || b.score - a.score || a.i - b.i)
-  .map((x) => x.r);
+const sortBForDisplay = (list, profile) => {
+  /* relevance（2026-12-15 老板定稿，问题 3 方案 B）：BMI 偏低时甲功卡在 B 档提前。
+   * 只动展示顺序：加分发生在 match() 之后、已命中的 B 桶内部；
+   * derivedFlags 复用 body.js 的界值，不新造标准。 */
+  const derived = derivedFlags(profile);
+  const relevanceScore = (r) => (r.relevance || [])
+    .reduce((s, rel) => s + (derived[rel.derived] ? rel.weight : 0), 0);
+  return list
+    .map((r, i) => ({ r, i, score: specificity(r.when, profile) + relevanceScore(r) }))
+    .sort((a, b) => (a.r.priority ?? 0) - (b.r.priority ?? 0)
+      || b.score - a.score || a.i - b.i)
+    .map((x) => x.r);
+};
+
+/**
+ * 派生标记：从原始答案算出来、供展示层（nudge 提示 / B 档排序）用的布尔值。
+ * 判定（match）永远不读它 —— 体型是计算值，不能让"算出来的结论"反过来改判定集合。
+ * 当前只有 bmiLow（体重偏低）；新加派生必须同步登记 scripts/validate.mjs 的白名单。
+ */
+export const derivedFlags = (profile) => {
+  const bmi = bmiOf(profile?.bodyHeight, profile?.bodyWeight);
+  if (bmi === null) return {};
+  return bodyLevel(bmi, profile?.age).level === 'low' ? { bmiLow: true } : {};
+};
 
 /** 跑一遍规则：规则匹配 + 展示归一 + 最近做过标记，不做临床安全后处理。
  *  对外入口 evaluate() 在此之上再套 applySafety。 */

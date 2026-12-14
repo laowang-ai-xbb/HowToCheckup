@@ -41,6 +41,9 @@ const OPERATORS = new Set(['ageMin', 'ageMax', 'gender', 'any', 'all', 'none']);
 const inputFields = new Set(Object.keys(inputs.fields));
 const catalogIds = new Set(catalog.items.map((i) => i.id));
 const TOPICS = new Set(rulesSchema.topics || []);
+/* 派生标记白名单（2026-12-15）：展示层（nudge / relevance）只能引用这里登记过的。
+ * 新派生必须与 src/engine.js 的 derivedFlags 同步登记，否则校验器报错。 */
+const DERIVED_FLAGS = ['bmiLow'];
 
 // 反向断链检测用：记录每条规则真正用到哪些字段、哪些枚举值
 const usedFields = new Set();
@@ -154,6 +157,39 @@ for (const r of rulesFile.rules) {
   // C 档必须给 redFlags 或 notes 说明（防"不用做"被误读为"不用管"）
   if (r.category === 'C' && !(r.redFlags?.length) && !r.notes)
     warn(`[${tag}] C 档规则缺少 redFlags/notes 提示`);
+
+  /* 卡片级补充字段（2026-12-15 老板定稿）。三个都可选，出现就查格式——
+   * 渲染层不兜底，数据错了要在校验期爆出来，不能等页面渲染时静默吞掉。
+   *   explain   —— 卡片内通用小知识（t 加粗 + d），长度上限防破版；
+   *   nudge     —— 派生条件命中时多显示的一行，derived 必须在白名单里；
+   *   relevance —— B 档展示排序加分，只许 10（与单条件命中同分），绝不能影响判定集合。 */
+  if (r.explain !== undefined) {
+    if (!r.explain || typeof r.explain !== 'object' || typeof r.explain.t !== 'string' || !r.explain.t.trim()
+      || typeof r.explain.d !== 'string' || !r.explain.d.trim()) {
+      err(`[${tag}] explain 必须是 {t, d} 两个非空字符串`);
+    } else {
+      if (r.explain.t.length > 30) err(`[${tag}] explain.t 超过 30 字`);
+      if (r.explain.d.length > 220) err(`[${tag}] explain.d 超过 220 字（说明要精简，防卡片破版）`);
+    }
+  }
+  if (r.nudge !== undefined) {
+    if (!r.nudge || typeof r.nudge !== 'object' || !DERIVED_FLAGS.includes(r.nudge.derived))
+      err(`[${tag}] nudge.derived 必须在白名单里（${DERIVED_FLAGS.join(' / ')}），并与 engine.js 的 derivedFlags 同步`);
+    if (!r.nudge?.text || typeof r.nudge.text !== 'string' || r.nudge.text.length > 80)
+      err(`[${tag}] nudge.text 必须是非空字符串且 ≤80 字`);
+  }
+  if (r.relevance !== undefined) {
+    if (!Array.isArray(r.relevance) || r.relevance.length === 0) {
+      err(`[${tag}] relevance 必须是非空数组`);
+    } else {
+      for (const [i, rel] of r.relevance.entries()) {
+        if (!DERIVED_FLAGS.includes(rel?.derived))
+          err(`[${tag}] relevance[${i}].derived 必须在白名单里（${DERIVED_FLAGS.join(' / ')}）`);
+        if (rel?.weight !== 10)
+          err(`[${tag}] relevance[${i}].weight 只允许 10 —— 更大会把多条件命中的常规 B 项压下去，更小没意义`);
+      }
+    }
+  }
 }
 
 // 1.5 反向断链检查：用户能选的，必须有人响应
