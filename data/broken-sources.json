@@ -81,6 +81,32 @@
       "usedBy": [],
       "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
       "checkedAt": "2026-12-01"
+    },
+    {
+      "url": "https://www.cma.org.cn/art/2023/6/28/art_4584_51517.html",
+      "source": "",
+      "usedBy": [
+        "thyroid-us-screening",
+        "thyroid-followup"
+      ],
+      "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
+      "checkedAt": "2026-12-14"
+    },
+    {
+      "url": "https://csc.cma.org.cn/art/2020/12/25/art_619_36880.html",
+      "source": "",
+      "usedBy": [
+        "cvd-followup"
+      ],
+      "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
+      "checkedAt": "2026-12-14"
+    },
+    {
+      "url": "https://www.cma.org.cn/col/col42/index.html",
+      "source": "中华医学会",
+      "usedBy": [],
+      "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
+      "checkedAt": "2026-12-14"
     }
   ]
 }
