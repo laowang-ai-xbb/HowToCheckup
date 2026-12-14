@@ -567,6 +567,41 @@ for (const { rule, ev } of evidenceList) {
   }
 }
 
+/* ---------------- 11.5 notIncluded 的出处必须可核（2026-12-14）----------------
+   老板走查指出：catalog 里的 notIncluded 是裸文案，没有出处，全产品最容易"凭印象说话"。
+   规则：写了 notIncludedSource 就必须填齐字段，且 quotes 必须在快照里逐字命中。
+   没写的不报错 —— 存量 30+ 条不纳入理由没有出处，逐条补需要单独调研，
+   一次改动面过大；这里只保证"写了就必须是真能核的"，不谎称全部已核。 */
+let notIncludedSourced = 0;
+for (const item of catalog.items) {
+  if (!item.notIncluded) continue;
+  const src = item.notIncludedSource;
+  if (!src) continue;
+  const missing = ['org', 'year', 'point', 'url', 'checkedAt'].filter((k) => !src[k]);
+  if (missing.length) {
+    err(`[${item.id}] notIncludedSource 缺字段：${missing.join(', ')}`);
+    continue;
+  }
+  const quotes = src.quotes || [];
+  if (!quotes.length) {
+    err(`[${item.id}] notIncludedSource 没有 quotes —— 出处必须能逐字核对`);
+    continue;
+  }
+  const text = snapshotOf(src.url);
+  if (!text) {
+    err(`[${item.id}] notIncludedSource 的原文快照不存在（${src.url}），无法核验`);
+    continue;
+  }
+  for (const q of quotes) {
+    quoteChecked += 1;
+    if (!text.includes(normalizeText(q))) {
+      quoteMissing += 1;
+      err(`[${item.id}] notIncludedSource 摘录在原文里找不到 →「${q.slice(0, 42)}…」`);
+    }
+  }
+  notIncludedSourced += 1;
+}
+
 /* ---------------- 12.5 条款卡语义校验（计划 3 第一/三层）----------------
    字符串逐字命中只保证"没编造"；这一节保证"结论能由原文推出来"：
    ① 条款卡字段必须填齐、枚举合法（防半截数据冒充已核实）；

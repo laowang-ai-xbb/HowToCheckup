@@ -21,6 +21,7 @@ import { makePrintData, printSheet } from './print-sheet.js';
 import { mindCardHTML, mountMind } from './mind.js';
 import { revealAboveKeyboard, keyboardLikelyOpen } from './keyboard.js';
 import { evRows, evCount } from './evfmt.js';
+import { nutritionNoteHTML } from './free-services.js';
 import {
   atomHTML, tocHTML, baseHTML, vacHTML, refHTML, foldHTML, legendHTML, decisionLegendHTML,
   gapsTopHTML, soonHTML, evBoxHTML, triggerReason, mountScrollHint,
@@ -1666,6 +1667,9 @@ const renderResult = () => {
       ${hasList ? mindCardHTML() : ''}
       ${refHTML(refs, ctx)}
       ${!state.snapshot ? bodyCardHTML() : ''}
+      ${/* 老板 2026-12-14：营养科卡紧跟体型 —— 营养科最自然的入口就是体重/腰围/掉秤。
+          默认折叠，不进 A/B/C、不进目录、快照不带（同另两张延伸卡的规矩）。 */ ''}
+      ${!state.snapshot ? nutritionNoteHTML() : ''}
       ${!state.snapshot ? riskNoteHTML('ad', p) : ''}
       ${foldHTML(b.C.length, b.C.map((r) => atomHTML(r, 0, false, ctx)).join(''), unlistedHTML())}
       ${soonHTML(soon, ctx, safety.boundaries || [])}

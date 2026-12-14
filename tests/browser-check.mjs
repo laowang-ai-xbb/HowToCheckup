@@ -653,20 +653,26 @@ try {
     const q = (s) => document.querySelector(s);
     const free = q('[data-note="free-services"]');
     const betel = q('[data-note="betel"]');
+    const nutrition = q('[data-note="nutrition"]');
+    const body = q('.bodyc');
     const scaling = q('#scaling');
     const nodes = [...document.querySelectorAll('#yearly > *, #yearly .scaling')];
     const idx = (n) => nodes.indexOf(n);
     return {
-      hasFree: !!free, hasBetel: !!betel, hasScaling: !!scaling,
+      hasFree: !!free, hasBetel: !!betel, hasNutrition: !!nutrition, hasScaling: !!scaling,
       freeOpen: free ? free.open : null, betelOpen: betel ? betel.open : null,
+      nutritionOpen: nutrition ? nutrition.open : null,
       freeTitle: free ? free.querySelector('summary').textContent.trim() : '',
       betelTitle: betel ? betel.querySelector('summary').textContent.trim() : '',
+      nutritionTitle: nutrition ? nutrition.querySelector('summary').textContent.trim() : '',
       freeBeforeScaling: free && scaling ? idx(free.closest('#yearly > *') ?? free) < idx(scaling) : null,
       betelAfterScaling: betel && scaling ? idx(betel.closest('#yearly > *') ?? betel) > idx(scaling) : null,
-      inToc: /国家免费检测|嚼槟榔/.test((q('.toc') || {}).textContent || ''),
+      nutritionAfterBody: nutrition && body ? Boolean(body.compareDocumentPosition(nutrition) & Node.DOCUMENT_POSITION_FOLLOWING) : null,
+      inToc: /国家免费检测|嚼槟榔|营养科/.test((q('.toc') || {}).textContent || ''),
       elderCard: !!q('.fs-card h3') && /65 岁/.test(q('.fs-card h3').textContent),
       bodyText: q('.fsbody') ? q('.fsbody').textContent : '',
       betelText: betel ? betel.textContent : '',
+      nutritionText: nutrition ? nutrition.textContent : '',
     };
   })()`);
   check('结果页有「国家免费检测」且默认收起',
@@ -686,7 +692,16 @@ try {
       && /到口腔科做一次口腔黏膜检查/.test(extrasUI.betelText)
       && /该看医生的信号/.test(extrasUI.betelText)
       && /IARC Monographs 第 85 卷（2004）/.test(extrasUI.betelText));
-  check('两张延伸卡不进目录、不进清单计数', !extrasUI.inToc);
+  check('结果页有营养科卡：默认收起、紧跟体型卡',
+    extrasUI.hasNutrition && extrasUI.nutritionOpen === false && extrasUI.nutritionAfterBody === true
+      && extrasUI.nutritionTitle === '血糖血脂、体重、孕产期有情况，可以去营养科查查',
+    JSON.stringify({ open: extrasUI.nutritionOpen, afterBody: extrasUI.nutritionAfterBody, title: extrasUI.nutritionTitle }));
+  check('营养科卡含三类常见指征、就诊准备与国家卫健委依据',
+    /代谢性疾病/.test(extrasUI.nutritionText) && /营养不良与体重异常/.test(extrasUI.nutritionText)
+      && /孕产期营养/.test(extrasUI.nutritionText) && /近三天的饮食/.test(extrasUI.nutritionText)
+      && /国卫办医函〔2022〕76号/.test(extrasUI.nutritionText)
+      && !/别指望查个|缺什么套餐|抽血查全套/.test(extrasUI.nutritionText));
+  check('三张延伸卡不进目录、不进清单计数', !extrasUI.inToc);
   /* 回到顶部两个入口（R9 第 4 条）：浮动那颗要带字、页尾还要有一颗。
    * 老板在 PC 上说"没有按钮"——白底圆钮太淡、又要滚两屏才出现，等于没有。 */
   const toTop = await evaluate(`(() => {
@@ -992,9 +1007,10 @@ try {
     const sharedExtras = await evaluate(`({
       free: !!document.querySelector('[data-note="free-services"]'),
       betel: !!document.querySelector('[data-note="betel"]'),
+      nutrition: !!document.querySelector('[data-note="nutrition"]'),
     })`);
     check('快照页不渲染政策类延伸卡（政策会过期，不能随快照传播）',
-      !sharedExtras.free && !sharedExtras.betel, JSON.stringify(sharedExtras));
+      !sharedExtras.free && !sharedExtras.betel && !sharedExtras.nutrition, JSON.stringify(sharedExtras));
   }
 
   // ---- 3.2 分歧说明写在项目卡内（老板 2026-11-24 定的口径），不再有顶部模块 ----

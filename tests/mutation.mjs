@@ -458,6 +458,20 @@ const MUTATIONS = [
     to: 'bottom: 0; left: 0; right: 0;',
     desc: '小胶囊退回全宽遮罩贴底（必然再次压住存图按钮，老板已否决）',
   },
+  {
+    inv: 'evidence-sort-cn-then-newest',
+    file: 'src/evfmt.js',
+    from: 'if (INTL_ORG.test(t)) return false;',
+    to: 'if (false) return false;',
+    desc: '国别判定不再先排除国外机构（美国癌症学会含「学会」会被误判成国内依据排到中国前面）',
+  },
+  {
+    inv: 'evidence-sort-cn-then-newest',
+    file: 'src/evfmt.js',
+    from: 'export const liveEv = (rule) => sortEvidence(',
+    to: 'export const liveEv = (rule) => (',
+    desc: 'liveEv 不走 sortEvidence（结果页折叠与依据页各排各的，排序口径分叉）',
+  },
 ];
 
 let pass = 0;

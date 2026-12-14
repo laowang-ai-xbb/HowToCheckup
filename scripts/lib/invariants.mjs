@@ -1047,6 +1047,43 @@ export const INVARIANTS = [
     },
   },
   {
+    id: 'nutrition-card-shape',
+    why: '老板 2026-12-14：新增营养科折叠卡，标题按「常见指征 + 可以去营养科查查」起；明确要求不写「别指望查个缺什么套餐」那段。守卫钉死：卡存在、默认折叠（details 无 open）、标题结构、三类指征齐全、依据挂国卫办医函〔2022〕76号、挂在体型卡之后且快照不渲染、被删的那段不得回流。不进 A/B/C 计数与目录。',
+    check(f) {
+      const fs = (f['src/free-services.js'] || '');
+      const m = (f['src/main.js'] || '');
+      if (!/export const nutritionNoteHTML/.test(fs)) return 'nutritionNoteHTML 丢了';
+      if (!/<details class="risknote" data-note="nutrition">/.test(fs)) return '营养科卡不是 details.risknote 结构（默认折叠/键盘读屏会坏）';
+      if (/<details[^>]*data-note="nutrition"[^>]*\sopen/.test(fs)) return '营养科卡默认展开了（老板要默认折叠）';
+      if (!/<summary>.*可以去营养科查查<\/summary>/.test(fs)) return '标题不是「常见指征 + 可以去营养科查查」结构';
+      for (const k of ['代谢性疾病', '营养不良与体重异常', '孕产期营养']) {
+        if (!fs.includes(k)) return `营养科卡缺指征「${k}」（国内三甲口径 top3）`;
+      }
+      if (!/国卫办医函〔2022〕76号/.test(fs)) return '营养科卡没挂《临床营养科建设与管理指南（试行）》依据';
+      if (/别指望查个|缺什么套餐|抽血查全套/.test(fs)) return '被老板删掉的「别指望查个缺什么套餐」那段回流了';
+      if (!/nutritionNoteHTML/.test(m)) return 'main.js 没有引入 nutritionNoteHTML';
+      if (!/\$\{!state\.snapshot \? nutritionNoteHTML\(\) : ''\}/.test(m)) return '营养科卡没按快照模式隔离（快照里不该带政策卡）';
+      const iBody = m.indexOf('bodyCardHTML()');
+      const iNut = m.indexOf('nutritionNoteHTML()');
+      if (iBody < 0 || iNut < 0 || iNut < iBody) return '营养科卡没排在体型卡之后';
+      return null;
+    },
+  },
+  {
+    id: 'evidence-sort-cn-then-newest',
+    why: '老板 2026-12-14：结果页折叠里的依据和依据页里的依据，排序按国家和时间——中国大于其他国家，最新时间大于其他时间。守卫钉死：排序必须走 liveEv（两页共用一处，不会这页中国在前、那页美国在前）；国别判定必须先看国外机构词再判国内（否则「美国癌症学会（ACS）」含「学会」二字会被误判成国内依据排到前面 —— 2026-12-14 实测抓到的真误判）；排序必须是稳定排序（同国别同年不跳动）。',
+    check(f) {
+      const v = (f['src/evfmt.js'] || '');
+      if (!v) return 'src/evfmt.js 不在来源里';
+      if (!/export const liveEv = \(rule\) => sortEvidence\(/.test(v)) return 'liveEv 没有走 sortEvidence（结果页与依据页会各排各的）';
+      if (!/const INTL_ORG = /.test(v) || !/const CN_ORG = /.test(v)) return '国别判定缺 INTL_ORG / CN_ORG';
+      if (!/if \(INTL_ORG\.test\(t\)\) return false;/.test(v)) return '国别判定没有先排除国外机构（美国癌症学会含「学会」会被误判成国内）';
+      if (!/美国|英国|加拿大|澳大利亚|欧洲|国际|世界卫生组织/.test(v)) return 'INTL_ORG 没有覆盖国家/地区名（带中文名的国外机构会被误判）';
+      if (!/\(b\.cn - a\.cn\) \|\| \(b\.y - a\.y\) \|\| \(a\.i - b\.i\)/.test(v)) return '排序键不是「中国优先 → 时间最新优先 → 原始顺序稳定」';
+      return null;
+    },
+  },
+  {
     id: 'scrollhint-capsule',
     why: '老板 2026-12-02 走查：小屏 + 必查项目少时，结果页底部全宽下滑遮罩压住「存成一张图」按钮（按钮发灰、遮罩没对比）。三方案对比后定 C：改成右下角小胶囊，不铺满视口、不盖按钮。守卫钉死胶囊结构/定位/不挡点击，并禁全宽遮罩 + .peek 零件回流（问卷页 G1 的 .peek 是另一套，不在本条管辖）。',
     check(f) {

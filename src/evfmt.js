@@ -81,8 +81,45 @@ export const stOf = (e) => {
   return ['见原文', 'st-ins'];
 };
 
+/** 依据的排序口径（老板 2026-12-14）：中国优先，其次时间最新优先。
+ *
+ * 两条排序键：
+ *   ① 国别：国内来源（指南/共识/团体标准/卫健委文件）排前面，国外的排后面。
+ *   ② 时间：同国别内年份新的排前面。
+ * 稳定排序 —— 同国别同年保持 rules.json 里的原始顺序，避免每次渲染跳动。
+ *
+ * 为什么放在渲染层而不是改数据：evidence 的原始顺序是"写作顺序"（先摆主证据再摆对照），
+ * 排序是"展示口径"，两件事不该耦合；而且结果页折叠表与依据页共用 liveEv，
+ * 在这里排一次，两页同步，不会出现"这页中国在前、那页美国在前"。
+ *
+ * 国别怎么判：org 里含中文机构特征词即视为国内。国外来源（USPSTF、SNMMI、WHO、
+ * Choosing Wisely 等）org 全是英文或已知外文缩写，不含这些词。 */
+const CN_ORG = /中华医学会|中国医院协会|国家卫生健康委|国家卫健委|卫健委|中华预防医学会|中国营养学会|中华护理学会|全国|国家|学会|分会|委员会|医院|研究所|中心|大学|学院|共识|指南|规范|标准/;
+/** 明确的国外机构：命中就一定不是国内。
+ *  必须放在 CN_ORG 前面判断 —— 「美国癌症学会（ACS）」里带「学会」二字，
+ *  只看中文特征词会把它误判成国内依据（2026-12-14 实测抓到）。 */
+const INTL_ORG = /美国|英国|加拿大|澳大利亚|欧洲|国际|世界卫生组织|\b(USPSTF|WHO|SNMMI|NICE|ACR|ACOG|AHA|ACS|CDC|NIH|BMJ|Lancet|Choosing Wisely|Beers)\b/i;
+
+const isCnOrg = (org) => {
+  const t = String(org || '');
+  if (INTL_ORG.test(t)) return false;
+  return CN_ORG.test(t);
+};
+
+/** 年份 → 可比较的数字；没有年份的排最后（year 缺失不该压过有明确年份的） */
+const yearNum = (e) => {
+  const m = String(e && e.year || '').match(/(\d{4})/);
+  return m ? Number(m[1]) : -Infinity;
+};
+
+/** 按「中国优先 → 时间最新优先」排序；稳定，不改原数组 */
+export const sortEvidence = (list) => (list || [])
+  .map((e, i) => ({ e, i, cn: isCnOrg(e.org) ? 1 : 0, y: yearNum(e) }))
+  .sort((a, b) => (b.cn - a.cn) || (b.y - a.y) || (a.i - b.i))
+  .map((x) => x.e);
+
 /** 只算能给人看的依据；待核实的先不摆出来（它还没核过） */
-export const liveEv = (rule) => (rule && rule.evidence ? rule.evidence : []).filter((e) => e.status !== 'pending');
+export const liveEv = (rule) => sortEvidence((rule && rule.evidence ? rule.evidence : []).filter((e) => e.status !== 'pending'));
 export const evCount = (rule) => liveEv(rule).length;
 
 /** 折叠表的一行 */
