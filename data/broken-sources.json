@@ -107,6 +107,52 @@
       "usedBy": [],
       "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
       "checkedAt": "2026-12-14"
+    },
+    {
+      "url": "https://www.nhc.gov.cn/cmsresources/mohjbyfkzj/cmsrsdocument/doc6117.doc",
+      "source": "",
+      "usedBy": [
+        "oral-scaling"
+      ],
+      "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
+      "checkedAt": "2026-12-15"
+    },
+    {
+      "url": "https://ccdas.pmphai.com/appjc/toPcDetail?knowledgeLibPrefix=jc&id=0001AA100000000KL5MU",
+      "source": "",
+      "usedBy": [
+        "chest-xray-routine"
+      ],
+      "error": "Chrome 渲染后正文过短（13 字），可能是验证页",
+      "checkedAt": "2026-12-15"
+    },
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5313457/",
+      "source": "",
+      "usedBy": [
+        "pet-ct-screening"
+      ],
+      "error": "Chrome 渲染后正文过短（174 字），可能是验证页",
+      "checkedAt": "2026-12-15"
+    },
+    {
+      "url": "http://www.nhc.gov.cn/cms-search/downFiles/0feefc11d98840898b136ac3d9a4ee20.pdf",
+      "source": "",
+      "usedBy": [
+        "ovarian-family-history",
+        "cancer-survivor-followup"
+      ],
+      "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
+      "checkedAt": "2026-12-15"
+    },
+    {
+      "url": "https://www.yantai.gov.cn/cms_files/jcms1/web1/site/attach/0/026946c3e45b43b8a20788d4d63d3e2d.pdf",
+      "source": "",
+      "usedBy": [
+        "hypertension-followup"
+      ],
+      "error": "Chrome 渲染得到空页面（多半被 WAF 挡了）",
+      "checkedAt": "2026-12-15"
     }
   ]
 }
