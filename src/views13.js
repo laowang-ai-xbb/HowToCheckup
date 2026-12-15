@@ -224,6 +224,13 @@ export const atomHTML = (rule, idx, key, ctx) => {
   const mutex = ctx.mutex && ctx.mutex.get(rule.id)
     ? `<span class="apick">${esc(ctx.mutex.get(rule.id))}</span>` : '';
   const soft = rule.frequency.basis && rule.frequency.basis !== 'guideline';
+  /* 操作方式标签（老板 2026-12-15 需求 0）：这项在体检中心怎么做——
+   * 抽血/留尿/留便/机器照/医生查/吹气/自填/留样本/内镜，数据在 catalog.json 的 op 字段。
+   * 一条规则管多个项目且做法不同（如整个基础包）时不标，免得一行塞下所有词；
+   * 洗牙是服务不是检查，也不标。 */
+  const ops = [...new Set((rule.catalogIds || [])
+    .map((cid) => catalogById.get(cid)?.op).filter(Boolean))];
+  const opTag = ops.length === 1 ? `<span class="aop">${esc(ops[0])}</span>` : '';
   return `
   <article class="atom${key ? ' key' : ''}">
     <div class="an">${key ? `<span class="kn">${idx}</span>` : ''}${esc(title)}${decisionTag(rule)}</div>
@@ -235,6 +242,7 @@ export const atomHTML = (rule, idx, key, ctx) => {
     ${rule.decisionType === 'follow' ? '<p class="tip"><b>这是复查：</b>不是查一次就完，按医生定的间隔定期做。</p>' : ''}
     ${rule.recentlyDone ? '<p class="tip"><b>你填了最近做过这项：</b>清单仍把它列着，不代表一定要做；要不要这次跳过，请和医生确认。</p>' : ''}
     <div class="am">
+      ${opTag}
       <span class="af">${esc(rule.frequency.text)}</span>
       ${mutex}
     </div>

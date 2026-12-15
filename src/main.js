@@ -1367,6 +1367,35 @@ const UNLISTED_ITEMS = [
   '消费级基因检测套餐（疾病风险 / 营养代谢 / 护肤）',
   '肿瘤标志物单项加项（CA72-4、NSE、CYFRA21-1 等）',
 ];
+/* 8 类的出处（老板 2026-12-15 需求 4）。口径一律是"指南里它排在哪、给谁用"，
+ * 不是新医学结论；链接全部是仓库快照已逐字核过的原文（共识 2022 / 防癌体检指南
+ * 2025 / 医院协会标准），认知类用认知卡同款 USPSTF + 阿尔茨海默病协会口径。 */
+const UNLISTED_SOURCES = [
+  ['冠脉 CTA / 冠脉钙化积分',
+   '共识 2022 把它放在心血管「专项筛查」里：有危险因素的人优先推荐钙化积分，CTA 只是可选；无症状常规体检的基本项目里没有这一项。',
+   'https://cmab.yiigle.com/uploads/guide_html/5811.html'],
+  ['胶囊胃镜',
+   '防癌体检指南 2025：是给不能耐受普通胃镜（插管）的人的可选替代，不是人人首选。',
+   'https://www.guidelines-registry.org/pp/uploads/2025/09/01/%E5%81%A5%E5%BA%B7%E4%BD%93%E6%A3%80%E6%9C%BA%E6%9E%84%E9%98%B2%E7%99%8C%E4%BD%93%E6%A3%80%E6%8C%87%E5%8D%972025%E7%89%88_%E6%B3%A8%E5%86%8C%E7%89%88%E6%9C%AC.docx'],
+  ['APOE / 阿尔茨海默病血标志物',
+   'USPSTF 2020：65 岁以上无症状人群的认知筛查证据不足；阿尔茨海默病协会 2025：血标志物只限记忆专科对已有客观认知损害的人做诊断评估。',
+   'https://www.uspreventiveservicestaskforce.org/uspstf/'],
+  ['微量元素 / 免疫全套 / 凝血全套 / 骨代谢五项',
+   '共识 2022：化验基本项目只有血尿便常规、肝肾功能、血糖血脂尿酸；这些"全套"要么是有症状后医生开的诊断检查，要么只对特定人群做专项筛查。',
+   'https://cmab.yiigle.com/uploads/guide_html/5811.html'],
+  ['中医体质辨识 / 生物学年龄检测',
+   '共识 2022 的基本项目四部分（问卷、体格检查、化验、辅助检查）里没有它们，也没有证据说明结果能指导体检决策。',
+   'https://cmab.yiigle.com/uploads/guide_html/5811.html'],
+  ['过敏原全套 / 食物不耐受检测',
+   '共识 2022 基本项目里没有；没症状不用筛，有症状由医生按需针对性查。',
+   'https://cmab.yiigle.com/uploads/guide_html/5811.html'],
+  ['消费级基因检测套餐（疾病风险 / 营养代谢 / 护肤）',
+   '防癌体检指南 2025：基因检测是评估遗传性癌症风险、需专业医生解读的手段，不是下单一套就出报告的消费套餐。',
+   'https://www.guidelines-registry.org/pp/uploads/2025/09/01/%E5%81%A5%E5%BA%B7%E4%BD%93%E6%A3%80%E6%9C%BA%E6%9E%84%E9%98%B2%E7%99%8C%E4%BD%93%E6%A3%80%E6%8C%87%E5%8D%972025%E7%89%88_%E6%B3%A8%E5%86%8C%E7%89%88%E6%9C%AC.docx'],
+  ['肿瘤标志物单项加项（CA72-4、NSE、CYFRA21-1 等）',
+   '共识 2022：AFP 等标志物放在肝癌专项筛查里，针对高危人群；医院协会标准的化验必选清单里没有任何肿瘤标志物。',
+   'http://szsyyxh.org/ziye/main2/files/%E9%99%84%E4%BB%B63%E5%81%A5%E5%BA%B7%E4%BD%93%E6%A3%80%E6%A0%87%E5%87%86.pdf'],
+];
 const unlistedHTML = () => `
   <div class="unlisted" data-block="unlisted">
     <h3>哪些机构套餐里有，但我们没提的项目</h3>
@@ -1383,6 +1412,13 @@ const unlistedHTML = () => `
       <li>不做会漏掉什么？做了异常下一步怎么处理？</li>
       <li>会不会带来穿刺、辐射、误诊和额外花费？</li>
     </ol>
+    ${/* 8 类各配一条依据（老板 2026-12-15 需求 4）。口径是"指南里它排在哪、给谁用"，
+        不是新医学结论；链接全部指向仓库快照已逐字核过的原文。默认折叠，
+        不打扰只想看清单的人。折叠交互复用 .tell（和卡内"先跟医生说"同款）。 */ ''}
+    <details class="tell ul-src">
+      <summary><span class="tc">这 8 类的依据，点开看</span><span class="tn">${UNLISTED_SOURCES.length} 条</span></summary>
+      <ul>${UNLISTED_SOURCES.map(([n, d, u]) => `<li><b>${esc(n)}</b>：${esc(d)} <a href="${u}" target="_blank" rel="noopener">看原文 ›</a></li>`).join('')}</ul>
+    </details>
   </div>`;
 
 /* 当前这份清单里的「二选一」提示（ruleId → 一句话），renderResult 里算一次，itemCard 直接用 */

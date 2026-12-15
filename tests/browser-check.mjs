@@ -2107,6 +2107,54 @@ try {
     }
   }
 
+  /* ---- 2026-12-15 老板需求 0/1/2/4 的四件套（52 岁男性画像页）----
+   * 0. 操作方式标签：卡片频次行有「抽血/机器照/…」小胶囊；洗牙卡不标（服务不是检查）。
+   * 1. 证据强度标签：结果页不允许再出现「见原文」裸链（6 条缺失证据已补齐）。
+   * 2. 心脏彩超解释卡带「为什么在看你的情况」。
+   * 4. 未提项目模块 8 类各配依据，默认折叠，链接可点。
+   * 注意：上一个块结尾 goto 到了洁牙依据页——先导航回画像页，别在 e.html 上断言。 */
+  {
+    const p52 = Buffer.from(JSON.stringify({ age: 52, gender: 'male', smoking: 'no' })).toString('base64url');
+    await goto(BASE + '/r.html?p=' + p52);
+    await waitFor(`!!document.querySelector('.atom')`, '52 岁画像结果页', 8000);
+    const ui = await evaluate(`(() => {
+      const OPS = ['抽血','留尿','留便','机器照','医生查','吹气','自填','留样本','内镜'];
+      const atoms = [...document.querySelectorAll('.atom')];
+      /* 用 textContent 不用 innerText：C 档折叠区、未展开 details 里的元素
+       * innerText 是空串（innerText 只反映可见渲染结果），会造出"空标签"假象。 */
+      const aops = [...document.querySelectorAll('.atom .aop')].map((s) => s.textContent.trim());
+      const scalingHasAop = !!document.querySelector('#scaling .aop');
+      const seeText = document.body.innerText.includes('见原文');
+      const echoCard = atoms.find((a) => /心脏彩超/.test((a.querySelector('.an') || {}).innerText || ''));
+      const ul = document.querySelector('.unlisted .ul-src');
+      return {
+        aopCount: aops.length,
+        aopWords: [...new Set(aops)],
+        aopAllInList: aops.every((t) => OPS.includes(t)),
+        scalingHasAop,
+        seeText,
+        echoExplain: echoCard ? echoCard.innerText.includes('为什么在"看你的情况"') || echoCard.innerText.includes('为什么在「看你的情况」') : null,
+        ulOpen: ul ? ul.open : null,
+        ulItems: ul ? ul.querySelectorAll('li').length : 0,
+        ulLinked: ul ? ul.querySelectorAll('li a[href]').length : 0,
+        ulText: ul ? ul.textContent : '',
+        ulInToc: /这 8 类的依据/.test((document.querySelector('.toc') || {}).innerText || ''),
+      };
+    })()`);
+    check('检查卡带操作方式标签，词都在口径里（抽血/机器照/…）',
+      ui.aopCount > 0 && ui.aopAllInList, JSON.stringify({ n: ui.aopCount, words: ui.aopWords }));
+    check('洗牙卡不带操作方式标签（它是服务不是检查）', ui.scalingHasAop === false);
+    check('结果页不再出现「见原文」裸链（强度标签补齐）', ui.seeText === false);
+    check('心脏彩超卡讲清为什么在「看你的情况」', ui.echoExplain === true);
+    check('未提项目模块带 8 条依据、默认折叠、每条可点原文',
+      ui.ulOpen === false && ui.ulItems === 8 && ui.ulLinked === 8,
+      JSON.stringify({ open: ui.ulOpen, items: ui.ulItems, linked: ui.ulLinked }));
+    check('8 条依据覆盖共识/防癌指南/USPSTF 三类出处且不进目录',
+      /共识 2022/.test(ui.ulText) && /防癌体检指南 2025/.test(ui.ulText)
+        && /USPSTF/.test(ui.ulText) && ui.ulInToc === false,
+      ui.ulText.slice(0, 80));
+  }
+
   // ---- 6. 弱网首屏：3G 下老人会不会等到放弃 ----
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await send('Network.emulateNetworkConditions', {
