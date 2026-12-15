@@ -258,17 +258,18 @@ export const INVARIANTS = [
       const v = f['src/views13.js'] || '';
       const ext = f['src/free-services.js'] || '';
       const main = f['src/main.js'] || '';
-      if (!/freeServicesHTML/.test(v) || !/betelNoteHTML/.test(v)) return '结果页没有渲染两张延伸卡';
+      if (!/freeServicesHTML/.test(v) || !/betelNoteHTML/.test(v) || !/oralNoteHTML/.test(v)) return '结果页没有渲染延伸卡';
       // 位置：baseHTML 里 evBoxHTML(...) → extras → </section>，extras 内部先免费后槟榔
       const at = (s) => v.lastIndexOf('$' + '{' + s + '}');
       const ev = v.indexOf('allText: \'在依据页看这份目录的原文 ›\'');
       const free = at('freeHTML');
       const scaling = v.lastIndexOf('${scalingHTML(scaling, ctx)}');
+      const oral = at('oralHTML');
       const betel = at('betelHTML');
-      if ([ev, free, scaling, betel].some((i) => i < 0)) return '找不到常规项目四段插入点';
-      if (!(ev < free && free < scaling && scaling < betel)) return '顺序错了：应为 依据 → 国家免费检测 → 洗牙 → 槟榔';
-      // 默认收起：两个 details 都无 open 属性
-      if (!/<details class="risknote fsmod"/.test(ext) || !/<details class="risknote" data-note="betel"/.test(ext)) return '延伸卡壳子被改了';
+      if ([ev, free, scaling, oral, betel].some((i) => i < 0)) return '找不到常规项目五段插入点';
+      if (!(ev < free && free < scaling && scaling < oral && oral < betel)) return '顺序错了：应为 依据 → 国家免费检测 → 洗牙 → 口腔提醒 → 槟榔（老板 2026-12-15）';
+      // 默认收起：三个 details 都无 open 属性
+      if (!/<details class="risknote fsmod"/.test(ext) || !/<details class="risknote" data-note="betel"/.test(ext) || !/<details class="risknote" data-note="oral"/.test(ext)) return '延伸卡壳子被改了';
       if (/<details[^>]*\sopen[\s>]/.test(ext)) return '延伸卡默认展开了（应默认收起）';
       // 快照不渲染
       if (!/profile:\s*state\.snapshot\s*\?\s*null\s*:\s*p/.test(main)) return '快照模式仍会渲染延伸卡（政策会过期，不能随快照传播）';

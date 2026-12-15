@@ -444,5 +444,25 @@
     "usedBy": [
       "colorectal-screening"
     ]
+  },
+  "https://ccdas.pmphai.com/appjc/toPcDetail?knowledgeLibPrefix=jc&id=0001AA100000000KL5MU": {
+    "file": "data/snapshots/2537693b23.txt",
+    "fetchedAt": "2026-12-15",
+    "sha256": "bf4d9b97c295cb4a0ff3efde6eabd6feebd49e41126b223b31c16166ec53b075",
+    "chars": 5381,
+    "contentType": "text/html;charset=utf-8",
+    "usedBy": [
+      "chest-xray-routine"
+    ]
+  },
+  "https://www.chesthospital.com/system/2015/03/25/011206796.shtml": {
+    "file": "data/snapshots/3432cffcb7.txt",
+    "fetchedAt": "2026-12-15",
+    "sha256": "2982da1716b22235b7fb115d48d84aa01d9d50545d9220817ea67cfd26802c4e",
+    "chars": 3393,
+    "contentType": "text/html; charset=utf-8",
+    "usedBy": [
+      "chest-xray-routine"
+    ]
   }
 }

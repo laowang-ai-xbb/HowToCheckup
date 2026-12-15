@@ -654,21 +654,25 @@ try {
     const free = q('[data-note="free-services"]');
     const betel = q('[data-note="betel"]');
     const nutrition = q('[data-note="nutrition"]');
+    const oral = q('[data-note="oral"]');
     const body = q('.bodyc');
     const scaling = q('#scaling');
     const nodes = [...document.querySelectorAll('#yearly > *, #yearly .scaling')];
     const idx = (n) => nodes.indexOf(n);
     return {
-      hasFree: !!free, hasBetel: !!betel, hasNutrition: !!nutrition, hasScaling: !!scaling,
+      hasFree: !!free, hasBetel: !!betel, hasNutrition: !!nutrition, hasOral: !!oral, hasScaling: !!scaling,
       freeOpen: free ? free.open : null, betelOpen: betel ? betel.open : null,
-      nutritionOpen: nutrition ? nutrition.open : null,
+      nutritionOpen: nutrition ? nutrition.open : null, oralOpen: oral ? oral.open : null,
       freeTitle: free ? free.querySelector('summary').textContent.trim() : '',
       betelTitle: betel ? betel.querySelector('summary').textContent.trim() : '',
       nutritionTitle: nutrition ? nutrition.querySelector('summary').textContent.trim() : '',
+      oralTitle: oral ? oral.querySelector('summary').textContent.trim() : '',
+      oralText: oral ? oral.textContent : '',
+      oralAfterScaling: oral && scaling ? idx(oral.closest('#yearly > *') ?? oral) > idx(scaling) : null,
+      betelAfterOral: betel && oral ? idx(betel.closest('#yearly > *') ?? betel) > idx(oral) : null,
       freeBeforeScaling: free && scaling ? idx(free.closest('#yearly > *') ?? free) < idx(scaling) : null,
-      betelAfterScaling: betel && scaling ? idx(betel.closest('#yearly > *') ?? betel) > idx(scaling) : null,
       nutritionAfterBody: nutrition && body ? Boolean(body.compareDocumentPosition(nutrition) & Node.DOCUMENT_POSITION_FOLLOWING) : null,
-      inToc: /国家免费检测|嚼槟榔|营养科/.test((q('.toc') || {}).textContent || ''),
+      inToc: /国家免费检测|嚼槟榔|营养科|吃烫的/.test((q('.toc') || {}).textContent || ''),
       elderCard: !!q('.fs-card h3') && /65 岁/.test(q('.fs-card h3').textContent),
       bodyText: q('.fsbody') ? q('.fsbody').textContent : '',
       betelText: betel ? betel.textContent : '',
@@ -682,10 +686,10 @@ try {
   check('国民体质检测卡写明不替代医学体检、带身份证、以当地公告为准',
     /不替代医学体检/.test(extrasUI.bodyText) && /需带身份证/.test(extrasUI.bodyText)
       && /以当地公告为准/.test(extrasUI.bodyText));
-  check('结果页有「嚼槟榔，请多看一眼」且默认收起、排在洗牙后',
+  check('结果页有「嚼槟榔，请多看一眼」且默认收起、排在口腔卡后（洗牙 → 口腔 → 槟榔）',
     extrasUI.hasBetel && extrasUI.betelOpen === false && extrasUI.betelTitle === '嚼槟榔，请多看一眼'
-      && extrasUI.betelAfterScaling === true,
-    JSON.stringify({ open: extrasUI.betelOpen, after: extrasUI.betelAfterScaling }));
+      && extrasUI.betelAfterOral === true,
+    JSON.stringify({ open: extrasUI.betelOpen, afterOral: extrasUI.betelAfterOral }));
   check('槟榔卡按定稿含风险提示、三条建议与 IARC 依据',
     /风险提示：槟榔是 IARC/.test(extrasUI.betelText)
       && /戒嚼是最有效的一步/.test(extrasUI.betelText)
@@ -702,6 +706,20 @@ try {
       && /国卫办医函〔2022〕76号/.test(extrasUI.nutritionText)
       && !/别指望查个|缺什么套餐|抽血查全套/.test(extrasUI.nutritionText));
   check('三张延伸卡不进目录、不进清单计数', !extrasUI.inToc);
+  /* 口腔提醒卡（老板 2026-12-15 定稿）：洗牙后、槟榔前，默认收起，四件事 + 就医信号指向槟榔卡 */
+  check('结果页有口腔提醒卡：默认收起、排在洗牙后槟榔前',
+    extrasUI.hasOral && extrasUI.oralOpen === false && extrasUI.oralAfterScaling === true && extrasUI.betelAfterOral === true,
+    JSON.stringify({ open: extrasUI.oralOpen, afterScaling: extrasUI.oralAfterScaling, betelAfter: extrasUI.betelAfterOral }));
+  check('口腔卡标题与四件事按定稿（烫/咬破/磨嘴/溃疡两周）',
+    extrasUI.oralTitle === '吃烫的、老咬破嘴、溃疡不愈合，去口腔科看看'
+      && /晾到不烫嘴再入口/.test(extrasUI.oralText) && /老咬破舌头和腮帮子/.test(extrasUI.oralText)
+      && /烂牙根、不合适的假牙磨嘴/.test(extrasUI.oralText) && /溃疡两周不愈合/.test(extrasUI.oralText),
+    JSON.stringify(extrasUI.oralTitle));
+  check('口腔卡带 IARC 2A 与行动方案依据，就医信号指向槟榔卡不重复列',
+    /2A 类致癌物/.test(extrasUI.oralText) && /健康口腔行动方案/.test(extrasUI.oralText)
+      && /就医信号看下面「嚼槟榔」那张卡/.test(extrasUI.oralText)
+      && !/张口困难|颈部肿块/.test(extrasUI.oralText),
+    extrasUI.oralText.slice(-120));
   /* ---- 2026-12-15 老板定稿（问题 3 A+B + 胸片"拍几张"）----
    * 用手造画像码直接开一份 BMI 17.3 的 30 岁男结果页，不重新走问卷：
    *   ① 甲功卡进 B 档前三位（relevance 生效）；
@@ -725,14 +743,14 @@ try {
         tshIdx: bTitles.findIndex((t) => /甲状腺功能/.test(t)),
         tshNudge: tshCard ? ((tshCard.querySelector('.atom-nudge') || {}).innerText || '') : null,
         chestExplain: chestCard
-          ? [...chestCard.querySelectorAll('.tip')].some((t) => /胸片拍几张/.test(t.textContent) && /正位/.test(t.textContent))
+          ? [...chestCard.querySelectorAll('.tip')].some((t) => /胸片拍几张/.test(t.textContent) && /正位/.test(t.textContent) && /侧位/.test(t.textContent) && /不必加拍/.test(t.textContent))
           : null,
       };
     })()`);
     check('BMI 偏低画像：甲功卡进 B 档前三位', lowBmi.tshIdx >= 0 && lowBmi.tshIdx < 3, String(lowBmi.tshIdx));
     check('BMI 偏低画像：甲功卡显示「体重偏低」提示行',
       /体重偏低/.test(lowBmi.tshNudge || '') && /跟医生说说/.test(lowBmi.tshNudge || ''), lowBmi.tshNudge || '(无)');
-    check('胸片卡含「拍几张」说明（正位/侧位口径都在）', lowBmi.chestExplain === true);
+    check('胸片卡说明讲清正侧位区别（正位常规 / 侧位补拍、不必加拍）', lowBmi.chestExplain === true);
     check('BMI 偏低画像页无横向溢出', !overflowReport().overflow);
     /* 反向：同样的人换成正常体重（BMI 24.2），提示行必须消失 —— nudge 不能人人可见 */
     const okBmiCode = Buffer.from(JSON.stringify({

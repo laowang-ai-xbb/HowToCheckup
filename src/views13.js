@@ -15,7 +15,7 @@
 import { catalogById, itemNames, ruleLabel } from './engine.js';
 import { evCount, evRows, splitOrg, stOf, liveEv } from './evfmt.js';
 import { staleHint } from '../scripts/lib/stale-hint.mjs';
-import { freeServicesHTML, betelNoteHTML } from './free-services.js';
+import { freeServicesHTML, betelNoteHTML, oralNoteHTML } from './free-services.js';
 
 const esc = (s = '') => String(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -417,7 +417,9 @@ export const baseHTML = ({ ids, baseRule, claimed, scaling, profile }, ctx) => {
    * （main.js 在快照时把 profile 传 null）。 */
   const freeHTML = profile ? freeServicesHTML(profile) : '';
   const betelHTML = profile ? betelNoteHTML() : '';
-  const extras = freeHTML + betelHTML;
+  /* 口腔提醒卡（老板 2026-12-15 定稿）：洗牙后、槟榔前。 */
+  const oralHTML = profile ? oralNoteHTML() : '';
+  const extras = freeHTML + oralHTML + betelHTML;
   if (!ids.length) {
     return extras ? `<section id="free-extras" class="extra-sec">${extras}</section>` : '';
   }
@@ -448,6 +450,7 @@ export const baseHTML = ({ ids, baseRule, claimed, scaling, profile }, ctx) => {
     ${evBoxHTML(rows, { href: ctx.href('base-all'), hint: '为什么"人人每年都查"', allText: '在依据页看这份目录的原文 ›' })}
     ${freeHTML}
     ${scalingHTML(scaling, ctx)}
+    ${oralHTML}
     ${betelHTML}
   </section>`;
 };

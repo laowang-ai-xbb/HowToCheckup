@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-15",
   "why": "偏向的账：每条带 lean 的规则，在它当次被复核时依据的证据原文指纹 + 当时的偏向。指纹对不上 = 原文变了或偏向被改过，必须回去重读（npm run check:lean）。重新登记只能是人真读过原文之后跑 npm run accept:lean，别在 CI 里跑。",
   "rules": {
     "stomach-gastroscopy-average-risk": {
@@ -8,7 +8,7 @@
       "lean": "for"
     },
     "chest-xray-routine": {
-      "hash": "39174de76164137b",
+      "hash": "ce4bbaa0a0c4ac89",
       "lean": "against"
     },
     "psa-50-69": {
