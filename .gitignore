@@ -43,3 +43,8 @@ skill/*.zip
 
 # 无障碍树导出产物：跑 npm run a11y:tree 即时生成，含本机时间戳/localhost，不入库
 docs/a11y-tree-*
+
+# TLC 穷举的调试产物：反例轨迹二进制/拷贝与状态缓存，只留 .tla/.cfg/RUNLOG
+tla/*_TTrace_*.bin
+tla/*_TTrace_*.tla
+tla/states/

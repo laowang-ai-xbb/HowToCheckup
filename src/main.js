@@ -146,6 +146,12 @@ const writeLsToUrl = () => {
   if (/(^|&)m=1(&|$)/.test(raw) && !parts.includes('m=1')) parts.push('m=1');
   if (state.bigText) parts.push('ls=big');
   url.hash = parts.join('&');
+  // query 里的 ls= 也要清（2026-12-16，TLC BigText 模型反例钉死的残留）：
+  // lsFromUrl 同时读 hash 和 query，这里只洗 hash 的话，手工输入的 ?ls=big
+  // 会在切回"标准字"后残留在地址栏，一刷新大字模式复活。
+  // hash 是唯一真源：开着时 hash 已带 ls=big，query 一律清掉；没有 ls 就
+  // 不动 query，避免无谓的 URL 改写。从未切换过的老链接（?ls=big）保持原样可用。
+  if (url.searchParams.has('ls')) url.searchParams.delete('ls');
   history.replaceState(null, '', url.toString());
 };
 
@@ -2106,11 +2112,18 @@ app.addEventListener('click', async (ev) => {
     } catch {
       dataUrl = null;
     }
+    if (!dataUrl) {
+      btn.disabled = false;
+      btn.textContent = '存成一张图，发给家人';
+      toast('图生成失败了，用下面那个按钮复制文字也一样');
+      return;
+    }
+    // 图出来了，顺手把文字和链接复制好 —— 用户常要再配一句"妈你看看这个"
+    // 按钮复位必须等 copyText 这个 await 结束后、与开弹层同一同步帧内完成：
+    // 若先复位再 await，窗口期里二次点击会叠两层弹层、复制两次（2026-12-16 修）
+    const copied = await copyText(buildShareText()).catch(() => false);
     btn.disabled = false;
     btn.textContent = '存成一张图，发给家人';
-    if (!dataUrl) { toast('图生成失败了，用下面那个按钮复制文字也一样'); return; }
-    // 图出来了，顺手把文字和链接复制好 —— 用户常要再配一句"妈你看看这个"
-    const copied = await copyText(buildShareText()).catch(() => false);
     showImageSheet(dataUrl, copied);
     return;
   }

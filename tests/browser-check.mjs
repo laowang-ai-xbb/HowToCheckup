@@ -1984,6 +1984,49 @@ try {
   await sleep(250);
   check('分享层可以关掉', await evaluate(`!document.querySelector('.sheet')`));
 
+  // ---- 4d-2. 生成中双击不叠两层（2026-12-16 补守卫）----
+  /* 修复前：按钮复位发生在 await copyText 之前，复位到开弹层之间隔着异步，
+     窗口期里第二次点击会再跑一遍生成 → 叠两层 .sheet、复制两次。
+     守卫法：把剪贴板写替换成 300ms 后才兑现的假 promise，稳定拉长窗口，
+     在窗口内点第二下，断言最终只有一层 .sheet、剪贴板只被调一次。
+     （disabled 按钮连 .click() 都不派发事件，所以复位时机就是唯一的墙。） */
+  {
+    await evaluate(`(() => {
+      window.__origWrite = navigator.clipboard.writeText;
+      window.__clipCalls = 0;
+      navigator.clipboard.writeText = (t) => { window.__clipCalls++; return new Promise((res) => setTimeout(() => res(true), 300)); };
+    })()`);
+    await evaluate(`window.__shareDrawn = []; window.__shareRows = []`);
+    await evaluate(`document.querySelector('[data-act=share-img]').click()`);
+    await sleep(60);   // 第一次点击此刻应已走进 await copyText 的窗口期
+    await evaluate(`document.querySelector('[data-act=share-img]').click()`);
+    await sleep(700);  // 等假 promise 兑现，两次点击的处理都走完
+    const dbl = await evaluate(`(() => ({ sheets: document.querySelectorAll('.sheet').length, clip: window.__clipCalls }))()`);
+    check('生成中双击只出一层分享层、只复制一次', dbl.sheets === 1 && dbl.clip === 1, JSON.stringify(dbl));
+    await evaluate(`document.querySelector('[data-act=close-sheet]').click()`);
+    await sleep(250);
+    await evaluate(`(() => { if (window.__origWrite) navigator.clipboard.writeText = window.__origWrite; })()`);
+  }
+
+  // ---- 4d-3. 大字偏好与 URL query 同步（TLC BigText 模型反例的回归守卫，2026-12-16）----
+  /* lsFromUrl 同时读 hash 和 query，writeLsToUrl 历史上只洗 hash：
+     从带 ?ls=big 的链接进来、切回"标准字"后，query 里的 ls=big 残留在
+     地址栏，一刷新大字复活。守卫：?ls=big 进结果页 → 切标准字 →
+     地址栏必须已无 ls=big → 按清洗后的地址重载 → 必须仍是标准字。 */
+  {
+    const code30 = b64url({ age: 30, gender: 'male' });
+    await goto(BASE + '/r.html?ls=big#p=' + code30);
+    await waitFor(`!!document.querySelector('.actions')`, '带 ?ls=big 的结果页');
+    check('?ls=big 进页大字生效', await evaluate(`document.documentElement.dataset.ls === 'big'`));
+    await evaluate(`document.querySelector('[data-act=ls]').click()`);
+    await sleep(150);
+    const urlAfter = await evaluate(`location.href`);
+    check('切回标准字后地址栏不再带 ls=big', !/[?&]ls=big/.test(urlAfter), urlAfter);
+    await goto(urlAfter); // 按清洗后的地址重载（Page.navigate 同址也走完整 reload）
+    const stillBig = await evaluate(`document.documentElement.dataset.ls === 'big'`);
+    check('重载后仍是标准字（query 残留已清）', !stillBig, String(stillBig));
+  }
+
   // ---- 5. 桌面宽度：内容应居中且不超 560 ----
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await goto(BASE + '/');
