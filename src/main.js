@@ -73,7 +73,6 @@ const state = {
   fromShare: false,
   logoMark: BRAND.mark,
   logoTaps: 0,
-  ageConfirmed: false,
   // 大字模式：只存在内存里。刷新会丢，这是刻意的 ——
   // 一旦落盘（localStorage / cookie），"我们不收集、不保存"这句话就要打折。
   bigText: false,
@@ -421,7 +420,6 @@ const renderStart = () => {
     input.value = input.value.replace(/[^0-9]/g, '').slice(0, 4);
     document.getElementById('age-err').textContent = '';
     document.getElementById('age-note').textContent = '';
-    state.ageConfirmed = false;
     // 边输边看有没有填错，但只在停手 650ms 后才出声（见 peekAge）
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => peekAge(input), 650);
@@ -727,7 +725,6 @@ const renderQuiz = () => {
       input.value = input.value.replace(/[^0-9]/g, '').slice(0, 4);
       document.getElementById('age-err').textContent = '';
       note.textContent = '';
-      state.ageConfirmed = false;
       clearTimeout(hintTimer);
       hintTimer = setTimeout(() => peekAge(input), 650);
     });
@@ -859,7 +856,6 @@ const submitAge = (inputId = 'age') => {
   }
 
   state.profile.age = v;
-  state.ageConfirmed = false;
 
   // 首页填的年龄和性别：直接进下一题，不再有"开始"这一步。
   // step 用 findIndex 找，不写死 2 —— 以后谁在前面插一题，这里不会跟着错。
@@ -2063,7 +2059,6 @@ app.addEventListener('click', async (ev) => {
     lastStep = -1;
     state.view = 'start';
     state.fromShare = false;
-    state.ageConfirmed = false;
     state.touched.clear();
     writeLsToUrl(); // 保留大字偏好，只清掉清单参数
     render();

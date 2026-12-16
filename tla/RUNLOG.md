@@ -76,10 +76,11 @@
 | BigText FIXED=FALSE 违例 | **真实代码 bug** | `writeLsToUrl` 同时清 `location.search` 的 `ls=`；`tests/browser-check.mjs` 加断言（`/?ls=big` 打开 → 切标准字 → reload → 仍标准字） |
 | GapDrawer OLD=TRUE 违例 | 对照实验，非 bug | 无需改代码；在 SM5 文档标注"守卫 G1 承重，改动前先补清洗" |
 
-另有模型之外确认的两个真实问题（人工读码发现，见 state-machines.md I11.3 / SM14）：
+另有模型之外确认的问题（人工读码 + 静态扫描发现）：
 
-1. **share-img 双层窗口**：`btn.disabled=false` 复位与 `showImageSheet` 之间隔着 `await copyText`（main.js 2083-2116），窗口期双击叠两层 sheet 并复制两次；
-2. **`ageConfirmed` 恒 false 死状态**：只记录不清理（低优先级，行为无害）。
+1. **share-img 双层窗口**：`btn.disabled=false` 复位与 `showImageSheet` 之间隔着 `await copyText`（main.js），窗口期双击叠两层 sheet 并复制两次 —— ✅ 已修（2026-12-16），并补真浏览器守卫；
+2. **`ageConfirmed` 恒 false 死状态**：5 处只写不读（早期"年龄确认步骤"遗留）—— ✅ 已清理（2026-12-16 静态扫描轮）；
+3. **scrollhint 监听器摘不掉**：`removeEventListener('scroll', off)` 传的是 `off` 自己，注册的却是另一个匿名函数，引用不同永远摘不掉（views13.js，sessionStorage 守卫使泄漏量级为每会话 1 个）—— ✅ 已修（2026-12-16 静态扫描轮，改具名引用）。
 
 ## 四、TLC 坑与对策（换机器重跑前必读）
 

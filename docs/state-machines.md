@@ -76,8 +76,7 @@
 - **不变量**：
   - I11.1 veil 同屏至多一个（showEgg 前查 `.veil`）；
   - I11.2 Esc 能关掉一切模态层（键盘用户不被困）；
-  - I11.3 ⚠ `share-img` 在 `disabled=false` 复位与浮层弹出之间隔着一个 `await copyText`——窗口期双击会叠两层 sheet 并复制两次。见 `tla/` 复核与修复。
-- **待修**：SM11.3（本轮修）。
+  - I11.3 ✅ `share-img` 复位窗口已修（2026-12-16）：按钮复位挪到 `await copyText` 之后、与浮层弹出同一同步帧；真浏览器守卫「生成中双击只出一层分享层、只复制一次」。
 
 ### SM12 打印数据 `state.printData`
 - **不变量**：I12.1 renderResult 每次重算，print 点击用的是**屏幕上这份**清单的数据（不重跑引擎，两处永不打架）；I12.2 printData 为空时退回 window.print（防御直入）。
@@ -87,7 +86,7 @@
 - **不变量**：I13.1 多选题 `下一步` 时空数组且未 touched 且题面有 unknownLabel ⇒ 记 'unknown'（绝不默认「都没有」）；I13.2 隐藏题的 touched 必随 resetHidden 删除。
 
 ### SM14 其余瞬时状态（不成机，列出备查）
-- `hintTimer`（650ms 边输边判去抖）、`ledeTimer`（首页轮播，停止条件：碰输入框/滚过/减少动效/页签隐藏）、`topTick`（回到顶部 rAF 节流）、分享图按钮忙态、`ageConfirmed`（历史遗留，恒为 false，无行为影响——候选清理项）。
+- `hintTimer`（650ms 边输边判去抖）、`ledeTimer`（首页轮播，停止条件：碰输入框/滚过/减少动效/页签隐藏）、`topTick`（回到顶部 rAF 节流）、分享图按钮忙态、`ageConfirmed`（✅ 已清理，2026-12-16：5 处只写不读，随静态扫描一并删除）。
 
 ## B. 服务端巡检自动化（scripts/）
 

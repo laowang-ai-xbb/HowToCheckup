@@ -66,12 +66,13 @@ export const mountScrollHint = (pageKey, text = '下滑') => {
     const off = () => {
       el.classList.add('off');
       setTimeout(() => el.remove(), 500);
-      window.removeEventListener('scroll', off);
+      window.removeEventListener('scroll', onScroll); // 只能摘具名引用，之前摘的是 off 自己，摘不掉
     };
-    window.addEventListener('scroll', () => {
+    const onScroll = () => {
       const nearBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 80;
       if (window.scrollY > 140 || nearBottom) off();
-    }, { passive: true });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
   }, 600));
 };
 
