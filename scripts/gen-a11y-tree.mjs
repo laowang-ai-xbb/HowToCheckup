@@ -239,6 +239,48 @@ try {
   await waitFor(`!!document.querySelector('.rhead')`, '结果页页头');
   results.push(await capture('result'));
 
+  /* --- 结果页·展开态（2026-12-16 补）：12 月新增的口腔卡/未提项目依据块都是
+   * 默认折叠的 details——收起时它们的读屏语义在树里只有一行 summary，
+   * 盲人用户展开前后能碰到的东西、AI 代理能读到的东西都要有据可查。 --- */
+  await send('Runtime.evaluate', {
+    expression: `(() => {
+      const open = (sel) => { const d = document.querySelector(sel); if (d && !d.open) d.querySelector('summary')?.click(); };
+      open('[data-note=oral]');
+      open('.unlisted .ul-src');
+      open('[data-note=free-services]');
+    })()`,
+    awaitPromise: true,
+  });
+  await sleep(400);
+  results.push(await capture('result-open'));
+
+  // --- 结果页·大字模式（读屏用户的常用设置，按钮改口「标准字」也是语义变化） ---
+  await send('Runtime.evaluate', {
+    expression: `document.querySelector('[data-act=ls]')?.click()`,
+    awaitPromise: true,
+  });
+  await sleep(400);
+  await waitFor(`document.documentElement.dataset.ls === 'big'`, '大字模式生效');
+  results.push(await capture('result-big'));
+
+  // --- 结果页·分享浮层（点「存成一张图」后的 sheet，含关闭按钮） ---
+  await send('Runtime.evaluate', {
+    expression: `(() => {
+      // 先关大字，回到标准态再开分享层，两个状态不混在一起
+      document.querySelector('[data-act=ls]')?.click();
+      document.querySelector('[data-act=share-img]')?.click();
+    })()`,
+    awaitPromise: true,
+  });
+  await sleep(600);
+  await waitFor(`!!document.querySelector('.sheet')`, '分享浮层');
+  results.push(await capture('result-sheet'));
+
+  // --- 404 页（边缘路径也要可导航：back to home 链接的名称是否可读） ---
+  await send('Page.navigate', { url: BASE + '/404.html' });
+  await sleep(1200);
+  results.push(await capture('p404'));
+
   // --- 依据页 ---
   await send('Page.navigate', { url: BASE + '/e.html' });
   await sleep(1500);
