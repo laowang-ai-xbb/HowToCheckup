@@ -315,6 +315,42 @@ if (questions.length) {
   for (const q of questions) for (const f of q.fields || []) qByKey.set(f, q);
   const setOf = (arr) => new Set(arr.map(String));
 
+  // 1.9 选项级性别门控（2026-12-17 问卷选项分人群展示引入）：
+  //     a) genders 只能是 male/female 组成的非空数组；
+  //     b) 被 genders 限制的选项若被任何规则 when 引用（含 any/all/none 嵌套），
+  //        该规则的 when.gender 必须落在 genders 之内 —— 否则这条规则在等一个
+  //        界面上永远填不出来的值（它只对另一个性别展示），规则就成了死规则。
+  //     这一条是 1.8 "三方一致" 的选项级深化：1.8 只证"值在枚举里"，这里证
+  //     "值对该规则的目标人群真实可达"。
+  const GENDERS = ['male', 'female'];
+  const collectFieldRefs = (when, out = []) => {
+    if (!when || typeof when !== 'object') return out;
+    for (const [k, v] of Object.entries(when)) {
+      if (['any', 'all', 'none'].includes(k) && Array.isArray(v)) {
+        for (const w of v) collectFieldRefs(w, out);
+        continue;
+      }
+      if (typeof v === 'string' || typeof v === 'number') out.push([k, String(v)]);
+    }
+    return out;
+  };
+  for (const q of questions) {
+    for (const o of q.options || []) {
+      if (!o.genders) continue;
+      if (!Array.isArray(o.genders) || !o.genders.length || o.genders.some((g) => !GENDERS.includes(g))) {
+        err(`问题 "${q.key}" 选项 "${String(o.v)}" 的 genders 必须是 ${GENDERS.join('/')} 组成的非空数组`);
+        continue;
+      }
+      for (const r of rulesFile.rules) {
+        const refs = collectFieldRefs(r.when).filter(([f, v]) => f === q.key && v === String(o.v));
+        if (!refs.length) continue;
+        const rg = r.when?.gender;
+        const ok = Array.isArray(rg) ? rg.some((g) => o.genders.includes(g)) : (!rg || o.genders.includes(rg));
+        if (!ok) err(`[${r.id}] 引用了仅对 ${o.genders.join('/')} 展示的选项 "${q.key}=${String(o.v)}"，但 when.gender 是 ${rg ?? '未写'} —— 这条规则在等一个填不出来的值`);
+      }
+    }
+  }
+
   for (const q of questions) {
     /* 数值型多字段题（体型）：没有"选项"，所以不走下面的枚举三方比对。
      * 但字段必须真的在 schema 里登记过 —— 否则用户填的东西没有落点。 */

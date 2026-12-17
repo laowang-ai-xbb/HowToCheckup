@@ -87,7 +87,11 @@ export const questions = [
       { v: 'bloodInStool', l: '大便带血、发黑，或排便习惯变了超两周', tone: 'clinic' },
       { v: 'cough', l: '咳嗽超两周不好，或声音一直哑', tone: 'clinic' },
       { v: 'weightLoss', l: '没刻意减肥，体重却掉了 5% 以上', tone: 'clinic' },
-      { v: 'bloodInUrine', l: '尿里带血；女性非经期或同房后出血', tone: 'clinic' },
+      { v: 'bloodInUrine', l: '尿里带血', lFemale: '尿里带血；非经期或同房后出血', tone: 'clinic' },
+      /* 2026-12-17 老板拍板：这句文案原本不分性别地带着「女性非经期或同房后出血」，
+       * 男性用户读到"女性"两个字只会在跟他无关的半句上琢磨。改成渲染时按性别取字：
+       * 男版只留「尿里带血」，女版补上非经期/同房后出血这条妇科红旗。选项值不变
+       * （都是 bloodInUrine），engine.redFlagHits 的判定不受任何影响。 */
       { v: 'lump', l: '不痛的肿块越来越大，或吃东西哽噎', tone: 'clinic' },
     ],
   },
@@ -281,7 +285,10 @@ export const questions = [
        * 每项在 rules.json 有对应 follow 卡（ckd / intestinal-metaplasia / birads / lung-nodule）。 */
       { v: 'ckd', l: '慢性肾病' },
       { v: 'intestinalMetaplasia', l: '肠化生' },
-      { v: 'birads', l: '乳腺 BI-RADS 分级异常（3 类及以上）' },
+      /* 2026-12-17 老板拍板：BI-RADS 是乳腺影像报告的分级系统，男性常规不做乳腺
+       * 影像（男性乳腺癌不足全部病例的 1%，指南均不对常规男性推荐筛查），自然
+       * 不存在这个诊断。genders 门控见文件底部的 visibleOptions。 */
+      { v: 'birads', l: '乳腺 BI-RADS 分级异常（3 类及以上）', genders: ['female'] },
       { v: 'lungNodule', l: '肺结节' },
     ],
   },
@@ -321,8 +328,17 @@ export const questions = [
       { v: 'colonoscopy', l: '肠镜 5 年内' },
       { v: 'gastroscopy', l: '胃镜 5 年内' },
       { v: 'ldct', l: '胸部低剂量 CT 1 年内' },
-      { v: 'breast', l: '乳腺超声 / X 光 1 年内' },
-      { v: 'cervical', l: '宫颈刮片 / HPV 检测 3 年内' },
+      /* 2026-12-17 老板拍板：乳腺和宫颈两项只给女性看。
+       *   宫颈 —— 宫颈癌筛查对象是「有宫颈的人」（USPSTF 原文 individuals who
+       *            have a cervix）；男性无宫颈，男性虽可感染 HPV，但没有任何指南
+       *            推荐对常规男性人群做 HPV 筛查，摆出来只会误导。
+       *   乳腺 —— 男性乳腺癌不足全部病例的 1%，USPSTF / ACS / CSCO 均不对常规
+       *            男性推荐乳腺影像筛查；男性乳房问题由红旗题「不痛的肿块」覆盖。
+       * 注意：家族史题（familyHistory）的乳腺癌/前列腺癌/卵巢癌选项【不】按性别
+       * 过滤 —— 那题问的是亲属，女性用户的父亲兄弟照样可能得前列腺癌。
+       * 「自己身体上的事」按性别过滤，「亲属身上的事」不过滤，这条边界别破。 */
+      { v: 'breast', l: '乳腺超声 / X 光 1 年内', genders: ['female'] },
+      { v: 'cervical', l: '宫颈刮片 / HPV 检测 3 年内', genders: ['female'] },
       { v: 'liver', l: '肝脏超声 + 抽血 半年内' },
     ],
   },
@@ -483,4 +499,43 @@ export const questions = [
 /** 根据当前已答内容，算出还要问哪些题 */
 export const activeQuestions = (profile) =>
   questions.filter((q) => (q.showIf ? q.showIf(profile) : true));
+
+/* ---- 选项级性别门控（2026-12-17 老板拍板） ----
+ * 只服务一条边界：问「用户自己身体」的题（确诊过什么、做过什么检查），
+ * 女性专属的选项不该出现在男性的屏幕上；问「亲属」的题（家族史）永远不过滤。
+ * 门控是声明式的 genders 数组（['female'] / ['male']），不用函数式 showIf ——
+ * 校验器要静态解析它（1.9 条：被 genders 排除的选项若有规则引用，
+ * 那条规则的 when.gender 必须落在 genders 之内），函数式会让这道检查退化成运行时。 */
+
+/** 一道题在当前 profile 下真正可见的选项（渲染与动作处理必须共用，别各算各的） */
+export const visibleOptions = (q, profile) =>
+  !q.options || !profile?.gender
+    ? (q.options || [])
+    : q.options.filter((o) => !o.genders || o.genders.includes(profile.gender));
+
+/** 选项文案按性别取字：l 是默认版（男版/通用），lFemale 是女版。红旗题 bloodInUrine 用 */
+export const optLabel = (o, profile) =>
+  profile?.gender === 'female' && o.lFemale ? o.lFemale : o.l;
+
+/** 性别是后改的：先选「女」勾了宫颈刮片、再回头改成「男」——旧勾会残留在
+ * profile 里，制造「男性做过宫颈刮片」的幽灵记录。在 gender 被写入后调用一次，
+ * 把当前性别下看不见的选项值清掉：multi 清成空数组（与「都没有」同语义），
+ * single 直接删字段（回到未答态）。对没带 genders 的题什么都不做，幂等。 */
+export const pruneInvisible = (profile) => {
+  if (!profile?.gender) return profile;
+  for (const q of questions) {
+    if (!q.options?.some((o) => o.genders) || q.key === 'gender') continue;
+    const vis = new Set(visibleOptions(q, profile).map((o) => String(o.v)));
+    /* 「记不清/不确定」（'unknown'）是 unknownLabel 按钮写的合法出口值，
+     * 不在 options 里 —— 不加进来会被当成看不见的选项误删。
+     * （「不方便说」declined、「都没有」空数组都在 options/数组语义里，不用特判。） */
+    if (q.unknownLabel) vis.add('unknown');
+    if (Array.isArray(profile[q.key])) {
+      profile[q.key] = profile[q.key].filter((v) => vis.has(String(v)));
+    } else if (profile[q.key] != null && !vis.has(String(profile[q.key]))) {
+      delete profile[q.key];
+    }
+  }
+  return profile;
+};
 

@@ -158,5 +158,47 @@ const rawCode = encodeProfile(p1);
 const rawJson = JSON.parse(Buffer.from(rawCode.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
 check('症状不进分享链接（隐私）', !('redFlags' in rawJson), Object.keys(rawJson).join(','));
 
+/* ---- 选项级性别门控（2026-12-17 老板拍板） ----
+ * 边界：问「用户自己身体」的题按性别过滤（宫颈/乳腺/BI-RADS 只给女性），
+ * 问「亲属」的题（家族史）永远不过滤。三种安静的坏法都要钉住：
+ *   ① 男性看到女性专属选项（门控漏写）；
+ *   ② 女性看不到自己该看的（门控写反）；
+ *   ③ 改性别后旧勾残留（prune 没跟上 → 「男性做过宫颈刮片」的幽灵档案）。 */
+import { visibleOptions, optLabel, pruneInvisible } from '../src/questions.js';
+const rc = questions.find((q) => q.key === 'recentChecks');
+const ph = questions.find((q) => q.key === 'pastHistory');
+const rcMale = visibleOptions(rc, { gender: 'male' }).map((o) => o.v);
+const rcFemale = visibleOptions(rc, { gender: 'female' }).map((o) => o.v);
+check('男性不看到宫颈刮片 / 乳腺检查', !rcMale.includes('cervical') && !rcMale.includes('breast'), rcMale.join(','));
+check('女性六项检查全部可见', rcFemale.length === 6 && rcFemale.includes('cervical') && rcFemale.includes('breast'), rcFemale.join(','));
+const phMale = visibleOptions(ph, { gender: 'male' }).map((o) => o.v);
+check('男性不看到乳腺 BI-RADS 既往项', !phMale.includes('birads'), phMale.join(','));
+const famVisible = visibleOptions(questions.find((q) => q.key === 'familyHistory'), { gender: 'female' }).map((o) => o.v);
+check('家族史选项不分性别（女性也能选前列腺癌家族史）',
+  famVisible.includes('prostate') && famVisible.length === questions.find((q) => q.key === 'familyHistory').options.length,
+  famVisible.join(','));
+const rfQ3 = questions.find((q) => q.key === 'redFlags');
+const urineOpt = rfQ3.options.find((o) => o.v === 'bloodInUrine');
+check('红旗「尿里带血」男版不带「女性」半句',
+  optLabel(urineOpt, { gender: 'male' }) === '尿里带血' && !/女性/.test(optLabel(urineOpt, { gender: 'male' })),
+  optLabel(urineOpt, { gender: 'male' }));
+check('红旗「尿里带血」女版保留非经期/同房后出血',
+  /非经期/.test(optLabel(urineOpt, { gender: 'female' })) && /同房后/.test(optLabel(urineOpt, { gender: 'female' })),
+  optLabel(urineOpt, { gender: 'female' }));
+{
+  const p = { gender: 'female', recentChecks: ['cervical', 'colonoscopy'], pastHistory: 'unknown' };
+  pruneInvisible(p);
+  p.gender = 'male';
+  pruneInvisible(p);
+  check('女性勾的宫颈刮片在改成男性后被清掉', !p.recentChecks.includes('cervical'), JSON.stringify(p.recentChecks));
+  check('通用的肠镜勾选不受改性别影响', p.recentChecks.includes('colonoscopy'), JSON.stringify(p.recentChecks));
+  check('unknown 字符串值不被 prune 误删', p.pastHistory === 'unknown', String(p.pastHistory));
+  const p2 = { gender: 'female', pastHistory: ['birads', 'ckd'] };
+  pruneInvisible(p2);
+  check('女性档案里 BI-RADS 保留', p2.pastHistory.includes('birads') && p2.pastHistory.includes('ckd'), JSON.stringify(p2.pastHistory));
+  pruneInvisible(p2);
+  check('prune 幂等（重复调用不再变化）', p2.pastHistory.length === 2, JSON.stringify(p2.pastHistory));
+}
+
 console.log(`\n${pass}/${pass + fail} 通过`);
 if (fail) process.exit(1);

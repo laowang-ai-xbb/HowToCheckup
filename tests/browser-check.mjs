@@ -1255,6 +1255,81 @@ try {
       !/现在怀孕或正在备孕吗/.test(older.text));
   }
 
+  // ---- 3.6a2 问卷选项分人群（2026-12-17 老板拍板）----
+  // 真浏览器走查三件事：男性看不到宫颈/乳腺选项、女性六项全在、
+  // 首页改性别后已勾的通用项保留（prune 不误伤）。单测管逻辑，这里管真页面。
+  {
+    const RC = /这几项检查/;
+    const qtitle = `(document.querySelector('.qtitle')||{}).innerText||''`;
+    /* 从红旗题一路「安全跳过」走到目标题：multi 点「都没有」，single 点
+     * 含"不/没查过"的项（不触发任何依赖题）。最多 12 步，到不了就报错。 */
+    const walkTo = async (target) => {
+      for (let i = 0; i < 12; i++) {
+        if (target.test(await evaluate(qtitle))) return true;
+        const clicked = await evaluate(`(() => {
+          const none = document.querySelector('[data-act=none]');
+          if (none) { none.click(); return 'none'; }
+          const opts = [...document.querySelectorAll('.opt')];
+          const pick = opts.find(b => /不吸|^不是$|基本不喝|没查过|没有/.test(b.innerText.replace(/\\s+/g, ''))) || opts[0];
+          if (pick) { pick.click(); return 'opt'; }
+          return '';
+        })()`);
+        if (!clicked) return false;
+        await sleep(140);
+      }
+      return target.test(await evaluate(qtitle));
+    };
+    const optTexts = `(() => [...document.querySelectorAll('.opt')].map(b => b.innerText.replace(/\\s+/g, '')))()`;
+
+    // 男 52：走查到「这几项检查」
+    await goto(BASE + '/');
+    await waitFor(`!!document.querySelector('#ageHome')`, '首页');
+    await evaluate(`(() => { const i = document.querySelector('#ageHome'); i.value = '52'; document.querySelector('[data-act=sex][data-v=male]').click(); document.querySelector('[data-act=begin]').click(); })()`);
+    await waitFor(`/最近有没有/.test(${qtitle})`, '红旗题（男流程）');
+    check('分人群走查到达检查史题（男）', await walkTo(RC), await evaluate(qtitle));
+    const maleOpts = await evaluate(optTexts);
+    check('男性问卷不出现宫颈刮片 / 乳腺超声选项',
+      !maleOpts.some(t => /宫颈|乳腺/.test(t)), maleOpts.join('、'));
+    // 勾「肠镜 5 年内」，然后回首页把性别改成女
+    await evaluate(`[...document.querySelectorAll('.opt')].find(b => b.innerText.includes('肠镜')).click()`);
+    for (let i = 0; i < 12 && !(await evaluate(`!!document.querySelector('#ageHome')`)); i++) {
+      await evaluate(`(() => { const b = document.querySelector('[data-act=back]'); if (b) b.click(); })()`);
+      await sleep(100);
+    }
+    await waitFor(`!!document.querySelector('#ageHome')`, '回到首页（男流程后）');
+    await evaluate(`document.querySelector('[data-act=sex][data-v=female]').click()`);
+    await evaluate(`document.querySelector('[data-act=begin]').click()`);
+    await waitFor(`/最近有没有/.test(${qtitle})`, '红旗题（女流程）');
+    check('分人群走查到达检查史题（女）', await walkTo(RC), await evaluate(qtitle));
+    const femOpts = await evaluate(optTexts);
+    check('女性问卷六项检查全在（含乳腺 / 宫颈）',
+      femOpts.some(t => /乳腺超声/.test(t)) && femOpts.some(t => /宫颈刮片/.test(t)) && femOpts.length === 6,
+      femOpts.join('、'));
+    check('改性别前勾的肠镜还在（prune 不误伤通用项）',
+      (await evaluate(`[...document.querySelectorAll('.opt')].find(b => b.innerText.includes('肠镜')).classList.contains('on')`)) === true);
+
+    // 反向：女性勾宫颈 → 回首页改男 → 宫颈勾必须被清掉（幽灵档案防线）
+    await evaluate(`[...document.querySelectorAll('.opt')].find(b => b.innerText.includes('宫颈刮片')).click()`);
+    for (let i = 0; i < 12 && !(await evaluate(`!!document.querySelector('#ageHome')`)); i++) {
+      await evaluate(`(() => { const b = document.querySelector('[data-act=back]'); if (b) b.click(); })()`);
+      await sleep(100);
+    }
+    await waitFor(`!!document.querySelector('#ageHome')`, '回到首页（女流程后）');
+    await evaluate(`document.querySelector('[data-act=sex][data-v=male]').click()`);
+    await evaluate(`document.querySelector('[data-act=begin]').click()`);
+    await waitFor(`/最近有没有/.test(${qtitle})`, '红旗题（改回男）');
+    check('分人群走查到达检查史题（改回男）', await walkTo(RC), await evaluate(qtitle));
+    const backMaleOpts = await evaluate(optTexts);
+    check('改成男性后宫颈选项不可见', !backMaleOpts.some(t => /宫颈|乳腺/.test(t)), backMaleOpts.join('、'));
+    // 肠镜（改性别前勾的）仍在、宫颈勾已清：用「都不是」按钮反证 —— 若宫颈勾残留，
+    // 这题的已选集合就不是只有肠镜。直接数 .on 按钮。
+    const onCount = await evaluate(`document.querySelectorAll('.opt.on').length`);
+    const onTexts = await evaluate(`[...document.querySelectorAll('.opt.on')].map(b => b.innerText.replace(/\\s+/g, ''))`);
+    check('改回男后只剩肠镜一个勾（宫颈勾被 prune 清掉）',
+      onCount === 1 && onTexts.length === 1 && /肠镜/.test(onTexts[0]), onTexts.join('、') || '(无)');
+    await shot('13-quiz-gender-gate');
+  }
+
   // ---- 3.6b 65+ 掉秤：不是"找找原因"，而是明确先面诊 ----
   {
     const p = Buffer.from(JSON.stringify({

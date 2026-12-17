@@ -26,6 +26,7 @@
 - **语义**：每次 `render()` 先跑：不在 `activeQuestions()` 里的题，画像值清回 `emptyProfile` 默认，且从 `touched` 删除。
 - **不变量**：I3.1 任何渲染完成后，隐藏题的画像值恒等于默认值（**不能带着已否认事实的残留答案**——踩过的坑：吸烟改「不吸」后 20 包年还留着）。
 - **已知边界**：`afterGapSaved()` → `renderResult()` **不经过 render()**，本不变量在「结果页补答」路径上不被强制；当前靠规则数据自查兜底（`when` 里依赖字段必带父条件，2026-12-16 脚本核查 48/48 通过）。见 SM5。
+- **正交机制（2026-12-17 选项级性别门控）**：`pruneInvisible()`（questions.js）清的是**隐藏选项**——`resetHidden` 只管「整题隐藏」（showIf），管不了「题在、某选项对该性别隐藏」的残留（先答女勾了宫颈刮片、再改男，题还 active，resetHidden 不会清这个勾）。挂点两处：首屏 `sex` 动作（不经过 render，必须就地清）与回看 `pick` 分支的 gender 题。
 
 ### SM4 体型模式机 `profile.bodyMode ∈ {bmi(默认), shape, unknown, declined}`
 - **动作**（问卷）：`body-next`(BMI 合法)→bmi；`body-dunno`→unknown（数字清零）；`body-declined`→shape（降级换问法，留在本屏）；`body-bmi`→bmi（从 shape 回主路）；`body-skip`→declined（shape=''）；`shape` 选码→shape。

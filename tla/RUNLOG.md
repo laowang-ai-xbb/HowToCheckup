@@ -81,6 +81,7 @@
 1. **share-img 双层窗口**：`btn.disabled=false` 复位与 `showImageSheet` 之间隔着 `await copyText`（main.js），窗口期双击叠两层 sheet 并复制两次 —— ✅ 已修（2026-12-16），并补真浏览器守卫；
 2. **`ageConfirmed` 恒 false 死状态**：5 处只写不读（早期"年龄确认步骤"遗留）—— ✅ 已清理（2026-12-16 静态扫描轮）；
 3. **scrollhint 监听器摘不掉**：`removeEventListener('scroll', off)` 传的是 `off` 自己，注册的却是另一个匿名函数，引用不同永远摘不掉（views13.js，sessionStorage 守卫使泄漏量级为每会话 1 个）—— ✅ 已修（2026-12-16 静态扫描轮，改具名引用）。
+4. **问卷选项未分人群**：男性也看到宫颈刮片/乳腺超声/BI-RADS（老板 2026-12-17 拍板分人群展示）—— ✅ 已修：选项级 `genders` 门控 + `pruneInvisible` 脏值清理（改性别后旧勾清掉，防「男性做过宫颈刮片」幽灵档案）+ validate 1.9 规则前提检查 + birads-followup 补 gender；UI 断言 8 条（291/291）、单测 12 条（54/54）。注意与 SM3 `resetHidden` 正交：resetHidden 清**隐藏题**，prune 清**隐藏选项**，两者不互替。
 
 ## 四、TLC 坑与对策（换机器重跑前必读）
 

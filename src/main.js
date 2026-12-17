@@ -8,7 +8,7 @@ import './styles.css';
 import './v13.css';
 import { emptyProfile, evaluate, evaluateDetailed, upcoming, ruleLabel, catalogById, vaccinesFor, vaccineMeta, mutexNotes, redFlagHits, RED_FLAG_LABEL, SYMPTOM_MAP, visitCard, NET_TEXT, derivedFlags, rules as allRules } from './engine.js';
 import { gateMessage, vaccinesDeferred } from '../scripts/lib/safety.mjs';
-import { questions, activeQuestions, SHAPE_OPTIONS } from './questions.js';
+import { questions, activeQuestions, SHAPE_OPTIONS, visibleOptions, optLabel, pruneInvisible } from './questions.js';
 import { bmiOf, bodyLevel, cutsFor, bodyOf, BODY_EVIDENCE } from './body.js';
 import { decodeProfile, copyText, encodeProfile, decodeSnapshot, buildSnapshotEvidenceUrl, SNAPSHOT_VERSION } from './share.js';
 import { readEnv, detectEnv, copyFor } from './env.js';
@@ -638,18 +638,20 @@ const renderQuiz = () => {
     /* 单选组的语义：role=radiogroup + 每个选项 role=radio aria-checked。
      * 以前按钮只有视觉上的 .on 高亮，读屏听不出"当前选的是哪一项"；
      * 回看旧题时，听不出选中态的用户会以为要重答一遍。 */
-    body = `<div class="opts" role="radiogroup" aria-labelledby="qtitle">` + q.options.map((o, i) => {
+    /* 选项可见集走 visibleOptions（性别门控）——渲染和下面的动作处理必须共用
+     * 同一个数组，data-i 索引才对得上（2026-12-17 选项级性别过滤引入）。 */
+    body = `<div class="opts" role="radiogroup" aria-labelledby="qtitle">` + visibleOptions(q, state.profile).map((o, i) => {
       const on = cur === o.v ? ' on' : '';
       return `<button class="opt${on}" data-act="pick" data-i="${i}" role="radio"
         aria-checked="${cur === o.v ? 'true' : 'false'}">
-        <span class="opt-l">${esc(o.l)}</span>
+        <span class="opt-l">${esc(optLabel(o, state.profile))}</span>
         ${o.sub ? `<span class="opt-sub">${esc(o.sub)}</span>` : ''}
       </button>`;
     }).join('') + `</div>`;
   } else {
     const dunno = cur === 'unknown';
     const arr = Array.isArray(cur) ? cur : [];
-    body = `<div class="opts two-col${q.redFlag ? ' redflags' : ''}" role="group" aria-labelledby="qtitle">` + q.options.map((o, i) => {
+    body = `<div class="opts two-col${q.redFlag ? ' redflags' : ''}" role="group" aria-labelledby="qtitle">` + visibleOptions(q, state.profile).map((o, i) => {
       const on = arr.includes(o.v) ? ' on' : '';
       /* 2026-11-26 老板走查：红旗题的选项长得和别的多选不一样（红橙边框、选中变红橙底）。
        * 颜色本想标急诊/门诊，但同一屏一半红一半橙反而让人犹豫"这题和刚才那些是不是不一样"。
@@ -657,7 +659,7 @@ const renderQuiz = () => {
        * 门诊项结果页顶部有橙框横幅，卡片上有红字提示，三条通道都比一个色条重。
        * 判定只看 v 属哪组（engine.redFlagHits），与样式无关。 */
       return `<button class="opt${on}" data-act="toggle" data-i="${i}" aria-pressed="${on ? 'true' : 'false'}">
-        <span class="tick"></span><span class="opt-l">${esc(o.l)}</span>
+        <span class="tick"></span><span class="opt-l">${esc(optLabel(o, state.profile))}</span>
       </button>`;
     }).join('') + `</div>
       <div class="none-row">
@@ -919,16 +921,16 @@ const gapEditorHTML = (key) => {
   let body = '';
 
   if (q.kind === 'single') {
-    body = `<div class="geopts">${q.options.map((o, i) => `
+    body = `<div class="geopts">${visibleOptions(q, state.profile).map((o, i) => `
       <button class="geopt${d === o.v ? ' on' : ''}" type="button" data-act="gap-pick" data-i="${i}">
-        <span>${esc(o.l)}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}
+        <span>${esc(optLabel(o, state.profile))}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}
       </button>`).join('')}</div>`;
   } else if (q.kind === 'multi') {
     const arr = Array.isArray(d) ? d : [];
-    body = `<div class="geopts geopts-multi">${q.options.map((o, i) => {
+    body = `<div class="geopts geopts-multi">${visibleOptions(q, state.profile).map((o, i) => {
       const on = arr.includes(o.v);
       return `<button class="geopt${on ? ' on' : ''}" type="button" data-act="gap-toggle" data-i="${i}" aria-pressed="${on}">
-        <span class="getick"></span><span>${esc(o.l)}</span>
+        <span class="getick"></span><span>${esc(optLabel(o, state.profile))}</span>
       </button>`;
     }).join('')}</div>
     <div class="genone">
@@ -1110,13 +1112,13 @@ const handleGapAction = (act, btn) => {
   if (act === 'gap-close') { closeGapEditor(); return; }
 
   if (act === 'gap-pick') {
-    state.gapDraft = q.options[Number(btn.dataset.i)].v;
+    state.gapDraft = visibleOptions(q, state.profile)[Number(btn.dataset.i)].v;
     applyGapDraft();
     afterGapSaved();
     return;
   }
   if (act === 'gap-toggle') {
-    const v = q.options[Number(btn.dataset.i)].v;
+    const v = visibleOptions(q, state.profile)[Number(btn.dataset.i)].v;
     const arr = Array.isArray(state.gapDraft) ? state.gapDraft : [];
     state.gapDraft = arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
     rerenderGapEditor(Number(btn.dataset.i));
@@ -1915,6 +1917,10 @@ app.addEventListener('click', async (ev) => {
   if (act === 'sex') {
     // 只切按钮样式，不整页重绘 —— 重绘会把用户已经输了一半的年龄清空
     state.profile.gender = btn.dataset.v;
+    /* 性别是选项可见集的开关（2026-12-17）：先答「女」勾了宫颈刮片、回首页改「男」，
+     * 旧勾会残留在档案里，制造「男性做过宫颈刮片」的幽灵记录。改完立刻把
+     * 新性别下看不见的已选值清掉（pruneInvisible 幂等，对通用选项无操作）。 */
+    pruneInvisible(state.profile);
     document.querySelectorAll('.seg-b').forEach((b) => {
       const on = b.dataset.v === state.profile.gender;
       b.classList.toggle('on', on);
@@ -1954,9 +1960,13 @@ app.addEventListener('click', async (ev) => {
     return;
   }
   if (act === 'pick') {
-    const opt = q.options[Number(btn.dataset.i)];
+    const opt = visibleOptions(q, state.profile)[Number(btn.dataset.i)];
     state.profile[q.key] = opt.v;
     state.touched.add(q.key);
+    /* 性别是选项可见集的开关：改性别后立刻把新性别下看不见的已选值清掉，
+     * 否则先答「女」勾了宫颈刮片、再改「男」，档案里会留下幽灵记录。
+     * pruneInvisible 幂等，对没带 genders 门控的题什么都不做。 */
+    if (q.key === 'gender') pruneInvisible(state.profile);
     next();
     return;
   }
@@ -2016,7 +2026,7 @@ app.addEventListener('click', async (ev) => {
     return;
   }
   if (act === 'toggle') {
-    const opt = q.options[Number(btn.dataset.i)];
+    const opt = visibleOptions(q, state.profile)[Number(btn.dataset.i)];
     const cur = new Set(Array.isArray(state.profile[q.key]) ? state.profile[q.key] : []);
     if (cur.has(opt.v)) cur.delete(opt.v); else cur.add(opt.v);
     state.profile[q.key] = [...cur];
